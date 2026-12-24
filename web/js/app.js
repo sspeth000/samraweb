@@ -1,49 +1,37 @@
 const fileInput = document.querySelector("#asset-file");
 const openButton = document.querySelector("#open-assets");
-const dropzone = document.querySelector("#dropzone");
 const status = document.querySelector("#status");
 const welcomeToggle = document.querySelector("#show-welcome");
+const closeButton = document.querySelector("#close-window");
 
-function report(message, kind = "") {
+function report(message) {
   status.textContent = message;
-  status.className = "status" + (kind ? " " + kind : "");
 }
 
 function inspectArchive(file) {
   if (!file) return;
-  const lowerName = file.name.toLowerCase();
-  if (!lowerName.endsWith(".car")) {
-    report("Choose an Apple asset catalog archive with a .car extension.", "error");
+  if (!file.name.toLowerCase().endsWith(".car")) {
+    report("Please choose a .car asset catalog file.");
     return;
   }
 
   const size = file.size < 1024 * 1024
     ? (file.size / 1024).toFixed(1) + " KB"
     : (file.size / (1024 * 1024)).toFixed(2) + " MB";
-
-  report(file.name + " selected · " + size + ". The browser archive parser is the next porting stage.", "success");
+  report(file.name + " selected (" + size + "). Archive parsing is not connected yet.");
 }
 
 openButton.addEventListener("click", () => fileInput.click());
 fileInput.addEventListener("change", () => inspectArchive(fileInput.files[0]));
 
-for (const eventName of ["dragenter", "dragover"]) {
-  dropzone.addEventListener(eventName, event => {
-    event.preventDefault();
-    dropzone.classList.add("dragover");
-  });
-}
-for (const eventName of ["dragleave", "drop"]) {
-  dropzone.addEventListener(eventName, event => {
-    event.preventDefault();
-    dropzone.classList.remove("dragover");
-  });
-}
-dropzone.addEventListener("drop", event => inspectArchive(event.dataTransfer.files[0]));
-
 welcomeToggle.checked = localStorage.getItem("samra.showWelcome") !== "false";
 welcomeToggle.addEventListener("change", () => {
   localStorage.setItem("samra.showWelcome", String(welcomeToggle.checked));
+});
+
+closeButton.addEventListener("click", () => {
+  document.querySelector(".welcome-view").hidden = true;
+  report("Welcome window closed.");
 });
 
 fetch("./web/assets/manifest.json")
@@ -53,6 +41,5 @@ fetch("./web/assets/manifest.json")
   })
   .then(manifest => {
     document.querySelector("#app-icon").src = manifest.resources.appIcon;
-    document.querySelector("#catalog-icon").src = manifest.resources.assetCatalogIcon;
   })
-  .catch(() => report("Some visual resources could not be loaded.", "error"));
+  .catch(() => report("Unable to load Samra's app icon."));
