@@ -21,18 +21,19 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Install Swift
-        uses: swift-actions/setup-swift@v2
-        with:
-          swift-version: "6.4.4"
-
-      - name: Install Swift WebAssembly SDK
-        run: |
-          swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
-
-      - name: Build Swift application for WebAssembly
+      - name: Install Swift, the WebAssembly SDK, and build
         working-directory: web
-        run: swift package --swift-sdk swift-6.4.4-RELEASE_wasm js -c release
+        run: |
+          curl -O https://download.swift.org/swiftly/linux/swiftly-x86_64.tar.gz
+          tar zxf swiftly-x86_64.tar.gz
+          ./swiftly init --quiet-shell-followup
+          . "${SWIFTLY_HOME_DIR:-$HOME/.local/share/swiftly}/env.sh"
+          hash -r
+          swiftly install 6.4.4
+          swiftly use 6.4.4
+          swift --version
+          swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
+          swift package --swift-sdk swift-6.4.4-RELEASE_wasm js -c release
 
       - name: Assemble GitHub Pages site
         run: |
@@ -50,7 +51,7 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build
     steps:
       - name: Deploy to GitHub Pages
