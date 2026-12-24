@@ -1,0 +1,58 @@
+name: Build and deploy Samra WASM
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Swift
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.4.4"
+
+      - name: Install Swift WebAssembly SDK
+        run: |
+          swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
+
+      - name: Build Swift application for WebAssembly
+        working-directory: web
+        run: swift package --swift-sdk swift-6.4.4-RELEASE_wasm js -c release
+
+      - name: Assemble GitHub Pages site
+        run: |
+          mkdir -p _site/web/wasm _site/web/assets
+          cp index.html _site/index.html
+          cp web/assets/samra-app-icon.png _site/web/assets/samra-app-icon.png
+          cp -R web/.build/plugins/PackageToJS/outputs/Package/. _site/web/wasm/
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

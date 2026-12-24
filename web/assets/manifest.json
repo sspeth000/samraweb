@@ -1,9 +1,0 @@
-{
-  "name": "Samra Web",
-  "source": "Samra-1.4.1-source/Samra/Assets.xcassets",
-  "resources": {
-    "appIcon": "./assets/samra-app-icon.png",
-    "assetCatalogIcon": "./assets/asset-catalog-icon.png"
-  },
-  "notes": "Browser resource manifest derived from the original Xcode asset catalog."
-}
