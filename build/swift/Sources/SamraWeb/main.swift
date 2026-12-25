@@ -60,13 +60,16 @@ body["style"].object!["cssText"] = .string(pageStyle)
 
 let responsiveStyle = makeElement("style", text: """
 #samra-window { width:min(920px,calc(100vw - 32px)); height:min(640px,calc(100vh - 32px)); min-height:0; }
-#samra-browser-layout { display:grid; grid-template-columns:minmax(190px,.78fr) minmax(0,1.22fr); flex:1; min-height:0; }
+#samra-browser-layout { display:grid; grid-template-columns:170px minmax(210px,.82fr) minmax(0,1.18fr); flex:1; min-height:0; }
+#samra-type-sidebar { min-width:0; min-height:0; overflow:auto; border-right:1px solid #d0d0d0; background:#e8e8e8; }
+.samra-type-row:hover { background:#dedede !important; }
 #samra-asset-list { overflow:auto; min-height:0; }
 #samra-preview-pane { overflow:auto; min-width:0; }
 .samra-asset-row:hover { background:#e5efff !important; }
 @media(max-width:720px) {
   #samra-window { width:calc(100vw - 12px) !important; height:calc(100vh - 12px) !important; min-height:0 !important; grid-template-columns:1fr !important; }
   #samra-sidebar { display:none !important; }
+  #samra-type-sidebar { display:none !important; }
   #samra-browser-layout { grid-template-columns:1fr; grid-template-rows:minmax(150px,36%) minmax(0,1fr); }
 }
 """)
@@ -301,6 +304,18 @@ func renderArchive(_ json: String) {
 
     let browserLayout = makeElement("div", style: "flex:1;min-height:0;")
     browserLayout["id"] = .string("samra-browser-layout")
+
+    let typePane = makeElement("nav", style: """
+    box-sizing:border-box;min-width:0;min-height:0;padding:12px 8px;overflow:auto;
+    """)
+    typePane["id"] = .string("samra-type-sidebar")
+    append(makeElement("div", text: "Sections", style: """
+    padding:2px 9px 10px;color:#77777b;font-size:11px;font-weight:600;text-transform:uppercase;
+    letter-spacing:.04em;
+    """), to: typePane)
+    let typeList = makeElement("div", style: "display:flex;flex-direction:column;gap:2px;")
+    append(typeList, to: typePane)
+
     let listPane = makeElement("section", style: """
     display:flex;flex-direction:column;min-width:0;min-height:0;
     border-right:1px solid #d0d0d0;background:#f1f1f1;
@@ -323,6 +338,7 @@ func renderArchive(_ json: String) {
     previewPane["id"] = .string("samra-preview-pane")
     append(makeElement("p", text: "Select a rendition to inspect its preview and metadata.", style: "margin:0;color:#77777b;line-height:1.5;"), to: previewPane)
 
+    append(typePane, to: browserLayout)
     append(listPane, to: browserLayout)
     append(previewPane, to: browserLayout)
     append(toolbar, to: welcome)
@@ -331,6 +347,22 @@ func renderArchive(_ json: String) {
     append(status, to: welcome)
     append(preference, to: welcome)
 
+    func categoryName(_ asset: [String: Any]) -> String {
+        switch stringValue(asset["kind"]) {
+        case "image": return "Images"
+        case "color": return "Colors"
+        case "document": return "Documents"
+        case "raw-data": return "Raw Data"
+        case "multisize-image-set": return "Multi-size Image Sets"
+        default: return "Other"
+        }
+    }
+
+    let categoryOrder = ["Images", "Colors", "Documents", "Raw Data", "Multi-size Image Sets", "Other"]
+    let availableCategories = categoryOrder.filter { category in
+        assets.contains { categoryName($0) == category }
+    }
+    var selectedCategory = availableCategories.first ?? "Images"
     var selectedAssetId: String? = nil
 
     func selectAsset(_ asset: [String: Any]) {
@@ -355,15 +387,41 @@ func renderArchive(_ json: String) {
         _ = bridge["preview"].function!.callAsFunction(arguments: [.string(assetId), .object(success), .object(failure)])
     }
 
+    func renderCategories() {
+        typeList["textContent"] = .string("")
+        for category in availableCategories {
+            let count = assets.filter { categoryName($0) == category }.count
+            let isSelected = selectedCategory == category
+            let row = makeElement("button", text: "\(category)  ·  \(count)", style: """
+            box-sizing:border-box;width:100%;padding:8px 9px;border:0;border-radius:5px;
+            background:\(isSelected ? "#d7e6fb" : "transparent");
+            color:#222;text-align:left;font-size:11px;font-weight:\(isSelected ? "600" : "400");
+            cursor:pointer;overflow-wrap:anywhere;
+            """)
+            row.setAttribute!("type", "button")
+            row.setAttribute!("class", "samra-type-row")
+            let categoryBox = MainThreadBox(category)
+            let searchBox = MainThreadBox(searchInput)
+            row["onclick"] = .object(JSClosure { _ -> JSValue in
+                selectedCategory = categoryBox.value
+                renderCategories()
+                renderRows(searchBox.value["value"].string ?? "")
+                return .undefined
+            })
+            append(row, to: typeList)
+        }
+    }
+
     func renderRows(_ query: String) {
         assetList["textContent"] = .string("")
         let normalized = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         var visibleCount = 0
 
         for asset in assets {
+            if categoryName(asset) != selectedCategory { continue }
             let name = stringValue(asset["rendition_name"])
             let facet = stringValue(asset["facet_name"])
-            let searchKey = "\(name) \(facet)".lowercased()
+            let searchKey = "\(name) \(facet) \(categoryName(asset)) \(stringValue(asset["kind"]))".lowercased()
             if !normalized.isEmpty && !searchKey.contains(normalized) { continue }
             visibleCount += 1
 
@@ -405,8 +463,9 @@ func renderArchive(_ json: String) {
         }
     })
 
+    renderCategories()
     renderRows("")
-    if let first = assets.first {
+    if let first = assets.first(where: { categoryName($0) == selectedCategory }) {
         selectAsset(first)
     } else {
         append(makeElement("p", text: "This catalog contains no readable renditions.", style: "color:#77777b;"), to: previewPane)
