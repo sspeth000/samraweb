@@ -1,8 +1,6 @@
 import JavaScriptKit
 
-@MainActor
 let document = JSObject.global.document.object!
-@MainActor
 let body = document["body"].object!
 
 document["title"] = .string("Samra")
