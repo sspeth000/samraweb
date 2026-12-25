@@ -6,6 +6,7 @@ let body = document["body"].object!
 
 document["title"] = .string("Samra")
 
+@MainActor
 func makeElement(
     _ tag: String,
     text: String? = nil,
@@ -21,6 +22,7 @@ func makeElement(
     return element
 }
 
+@MainActor
 func append(_ child: JSObject, to parent: JSObject) {
     _ = parent.appendChild!(child)
 }
@@ -179,6 +181,7 @@ append(sidebar, to: window)
 append(welcome, to: window)
 append(window, to: body)
 
+@MainActor
 func showPreview(_ response: [String: Any], in pane: JSObject) {
     pane["textContent"] = .string("")
     let asset = dictionary(response["asset"])
@@ -233,7 +236,6 @@ func showPreview(_ response: [String: Any], in pane: JSObject) {
     let layout = dictionary(asset["layout"])
     let encoding = dictionary(asset["encoding"])
     let colorModel = dictionary(asset["color_model"])
-    let attributes = dictionary(asset["attributes"])
     let metadata = dictionary(asset["metadata"])
     let flags = dictionary(asset["flags"])
     let rows: [(String, String)] = [
@@ -260,6 +262,7 @@ func showPreview(_ response: [String: Any], in pane: JSObject) {
     append(details, to: pane)
 }
 
+@MainActor
 func renderArchive(_ json: String) {
     let result = parseJSON(json)
     let assets = result["assets"] as? [[String: Any]] ?? []
@@ -289,8 +292,10 @@ func renderArchive(_ json: String) {
     """)
     reopen.setAttribute!("type", "button")
     reopen["onclick"] = .object(JSClosure { _ in
-        _ = fileInput.click!()
-        return .undefined
+        MainActor.assumeIsolated {
+            _ = fileInput.click!()
+            return JSValue.undefined
+        }
     })
     append(titleGroup, to: toolbar)
     append(reopen, to: toolbar)
@@ -334,15 +339,19 @@ func renderArchive(_ json: String) {
         selectedAssetId = assetId
         let bridge = JSObject.global["SamraBrowser"].object!
         let success = JSClosure { arguments in
-            let response = parseJSON(arguments.first?.string ?? "{}")
-            showPreview(response, in: previewPane)
-            return .undefined
+            MainActor.assumeIsolated {
+                let response = parseJSON(arguments.first?.string ?? "{}")
+                showPreview(response, in: previewPane)
+                return JSValue.undefined
+            }
         }
         let failure = JSClosure { arguments in
-            status["textContent"] = .string("Preview failed: \(arguments.first?.string ?? "Unknown parser error")")
-            return .undefined
+            MainActor.assumeIsolated {
+                status["textContent"] = .string("Preview failed: \(arguments.first?.string ?? "Unknown parser error")")
+                return JSValue.undefined
+            }
         }
-        _ = bridge["preview"]!(assetId, .object(success), .object(failure))
+        _ = bridge["preview"].callAsFunction(assetId, .object(success), .object(failure))
     }
 
     func renderRows(_ query: String) {
@@ -371,9 +380,11 @@ func renderArchive(_ json: String) {
             let dimensions = "\(stringValue(asset["width"])) × \(stringValue(asset["height"]))  ·  \(stringValue(asset["kind"]))"
             append(makeElement("span", text: dimensions, style: "margin-top:4px;color:#77777b;font-size:10px;"), to: row)
             row["onclick"] = .object(JSClosure { _ in
-                selectAsset(asset)
-                renderRows(searchInput["value"].string ?? "")
-                return .undefined
+                MainActor.assumeIsolated {
+                    selectAsset(asset)
+                    renderRows(searchInput["value"].string ?? "")
+                    return JSValue.undefined
+                }
             })
             append(row, to: assetList)
         }
@@ -384,8 +395,10 @@ func renderArchive(_ json: String) {
     }
 
     searchInput["oninput"] = .object(JSClosure { _ in
-        renderRows(searchInput["value"].string ?? "")
-        return .undefined
+        MainActor.assumeIsolated {
+            renderRows(searchInput["value"].string ?? "")
+            return JSValue.undefined
+        }
     })
 
     renderRows("")
@@ -397,28 +410,36 @@ func renderArchive(_ json: String) {
 }
 
 openButton["onclick"] = .object(JSClosure { _ in
-    _ = fileInput.click!()
-    return .undefined
+    MainActor.assumeIsolated {
+        _ = fileInput.click!()
+        return JSValue.undefined
+    }
 })
 
 fileInput["onchange"] = .object(JSClosure { _ in
-    guard let files = fileInput["files"].object,
-          let selectedFile = files[0].object else {
-        return .undefined
-    }
+    MainActor.assumeIsolated {
+        guard let files = fileInput["files"].object,
+              let selectedFile = files[0].object else {
+            return JSValue.undefined
+        }
 
-    status["textContent"] = .string("Reading and parsing \(selectedFile["name"].string ?? "asset catalog")…")
-    let bridge = JSObject.global["SamraBrowser"].object!
-    let success = JSClosure { arguments in
-        renderArchive(arguments.first?.string ?? "{}")
-        return .undefined
+        status["textContent"] = .string("Reading and parsing \(selectedFile["name"].string ?? "asset catalog")…")
+        let bridge = JSObject.global["SamraBrowser"].object!
+        let success = JSClosure { arguments in
+            MainActor.assumeIsolated {
+                renderArchive(arguments.first?.string ?? "{}")
+                return JSValue.undefined
+            }
+        }
+        let failure = JSClosure { arguments in
+            MainActor.assumeIsolated {
+                status["textContent"] = .string("Could not open catalog: \(arguments.first?.string ?? "Unknown parser error")")
+                return JSValue.undefined
+            }
+        }
+        _ = bridge["openFile"].callAsFunction(selectedFile, .object(success), .object(failure))
+        return JSValue.undefined
     }
-    let failure = JSClosure { arguments in
-        status["textContent"] = .string("Could not open catalog: \(arguments.first?.string ?? "Unknown parser error")")
-        return .undefined
-    }
-    _ = bridge["openFile"]!(selectedFile, .object(success), .object(failure))
-    return .undefined
 })
 
 _ = JSObject.global.console.log!("Samra Swift interface initialized.")
