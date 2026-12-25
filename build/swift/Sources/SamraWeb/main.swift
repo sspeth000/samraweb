@@ -121,6 +121,11 @@ margin:4px 0 0;color:#77777b;font-size:13px;line-height:1.4;
 append(appIcon, to: content)
 append(heading, to: content)
 append(subtitle, to: content)
+let webCredit = makeElement("span", text: "✦  Ported to web by Sebastian", style: """
+margin-top:9px;padding:4px 10px;border:1px solid #c8dcf5;border-radius:999px;
+background:#e7f0fc;color:#2866a6;font-size:11px;font-weight:600;letter-spacing:.01em;
+""")
+append(webCredit, to: content)
 
 let options = makeElement("div", style: """
 display:flex;flex-direction:column;align-items:flex-start;gap:20px;
@@ -158,10 +163,10 @@ append(openLabels, to: openButton)
 
 let diffButton = makeElement("button", style: """
 display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:0;
-color:#77777b;text-align:left;background:transparent;border:0;opacity:.48;cursor:default;
+color:#1d1d1f;text-align:left;background:transparent;border:0;opacity:1;cursor:pointer;
 """)
 diffButton.setAttribute!("type", "button")
-diffButton["disabled"] = .boolean(true)
+diffButton["disabled"] = .boolean(false)
 let diffIcon = makeElement("span", text: "▤", style: """
 flex:0 0 36px;width:36px;color:#087cff;font-size:30px;text-align:center;
 """)
@@ -170,6 +175,9 @@ append(makeElement("span", text: "Diff Catalogs", style: "font-size:13px;line-he
 append(makeElement("span", text: "Compare two asset catalogs", style: "color:#77777b;font-size:12px;line-height:1.3;"), to: diffLabels)
 append(diffIcon, to: diffButton)
 append(diffLabels, to: diffButton)
+diffButton["onclick"] = .object(JSClosure { _ -> JSValue in
+    return runOnBrowserThread { showDiffPicker(); return .undefined }
+})
 
 append(openButton, to: options)
 append(diffButton, to: options)
@@ -326,6 +334,230 @@ func showPreview(_ response: [String: Any], in pane: JSObject) {
         append(makeElement("span", text: value, style: "font-size:12px;overflow-wrap:anywhere;"), to: details)
     }
     append(details, to: pane)
+}
+
+func showWelcomeScreen() {
+    welcome["textContent"] = .string("")
+    welcome["style"].object!["cssText"] = .string("""
+    position:relative;min-width:0;min-height:0;background:#ececec;
+    display:flex;align-items:center;flex-direction:column;text-align:center;overflow:hidden;
+    """)
+    status["style"].object!["display"] = .string("block")
+    preference["style"].object!["display"] = .string("flex")
+    append(content, to: welcome)
+    append(fileInput, to: welcome)
+    append(status, to: welcome)
+    append(preference, to: welcome)
+}
+
+func renderDiffResults(_ json: String) {
+    let result = parseJSON(json)
+    let added = result["added"] as? [[String: Any]] ?? []
+    let removed = result["removed"] as? [[String: Any]] ?? []
+    let unchanged = stringValue(result["unchanged"])
+    let leftName = stringValue(result["leftFileName"])
+    let rightName = stringValue(result["rightFileName"])
+
+    welcome["textContent"] = .string("")
+    welcome["style"].object!["cssText"] = .string("""
+    position:relative;display:flex;flex-direction:column;align-items:stretch;
+    text-align:left;min-width:0;min-height:0;background:#ececec;overflow:hidden;
+    """)
+
+    let toolbar = makeElement("header", style: """
+    flex:0 0 auto;min-height:58px;box-sizing:border-box;padding:10px 14px;
+    display:flex;align-items:center;gap:12px;border-bottom:1px solid #d0d0d0;background:#e9e9e9;
+    """)
+    let back = makeElement("button", text: "‹ Welcome", style: """
+    flex:0 0 auto;padding:7px 10px;border:1px solid #c7c7c7;border-radius:6px;
+    background:#f7f7f7;color:#222;font-size:12px;cursor:pointer;
+    """)
+    back.setAttribute!("type", "button")
+    back["onclick"] = .object(JSClosure { _ -> JSValue in
+        return runOnBrowserThread { showWelcomeScreen(); return .undefined }
+    })
+    let title = makeElement("div", style: "min-width:0;display:flex;flex-direction:column;gap:3px;")
+    append(makeElement("strong", text: "Catalog Comparison", style: "font-size:14px;font-weight:600;"), to: title)
+    append(makeElement("span", text: "\(leftName)  ↔  \(rightName)", style: "font-size:11px;color:#77777b;overflow-wrap:anywhere;"), to: title)
+    append(back, to: toolbar)
+    append(title, to: toolbar)
+
+    let summary = makeElement("div", style: """
+    display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px;border-bottom:1px solid #d0d0d0;
+    background:#f5f5f5;
+    """)
+    func summaryChip(_ label: String, _ count: String, _ color: String) {
+        append(makeElement("span", text: "\(label)  \(count)", style: """
+        padding:6px 9px;border:1px solid #d5d5d5;border-radius:6px;
+        background:white;color:\(color);font-size:11px;font-weight:600;
+        """), to: summary)
+    }
+    summaryChip("Added", String(added.count), "#16834a")
+    summaryChip("Removed", String(removed.count), "#b44747")
+    summaryChip("Unchanged", unchanged, "#555")
+    append(summary, to: welcome)
+
+    let search = makeElement("input", style: """
+    box-sizing:border-box;width:calc(100% - 28px);margin:12px 14px 8px;padding:8px 10px;
+    border:1px solid #c9c9c9;border-radius:6px;background:white;font-size:12px;outline:none;
+    """)
+    search["type"] = .string("search")
+    search["placeholder"] = .string("Search changed renditions")
+    let list = makeElement("div", style: "flex:1;min-height:0;overflow:auto;padding:0 12px 14px;")
+    let allRows: [(String, [String: Any])] = added.map { ("Added", $0) } + removed.map { ("Removed", $0) }
+
+    func renderDiffRows(_ query: String) {
+        list["textContent"] = .string("")
+        let normalized = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        var visible = 0
+        for (kind, asset) in allRows {
+            let name = stringValue(asset["rendition_name"])
+            let facet = stringValue(asset["facet_name"])
+            let dimensions = "\(stringValue(asset["width"])) × \(stringValue(asset["height"]))"
+            let searchable = "\(name) \(facet) \(dimensions) \(kind)".lowercased()
+            if !normalized.isEmpty && !searchable.contains(normalized) { continue }
+            visible += 1
+            let row = makeElement("div", style: """
+            display:flex;align-items:center;gap:10px;padding:10px;margin:4px 0;
+            border:1px solid #d7d7d7;border-radius:7px;background:#fafafa;min-width:0;
+            """)
+            let tint = kind == "Added" ? "#16834a" : "#b44747"
+            append(makeElement("span", text: kind.uppercased(), style: """
+            flex:0 0 62px;text-align:center;padding:5px 4px;border-radius:5px;
+            background:\(kind == "Added" ? "#e5f5eb" : "#f8e9e9");
+            color:\(tint);font-size:9px;font-weight:700;letter-spacing:.04em;
+            """), to: row)
+            let details = makeElement("div", style: "min-width:0;display:flex;flex-direction:column;gap:3px;")
+            append(makeElement("strong", text: name, style: "font-size:12px;overflow-wrap:anywhere;"), to: details)
+            append(makeElement("span", text: facet, style: "font-size:10px;color:#77777b;overflow-wrap:anywhere;"), to: details)
+            append(makeElement("span", text: "\(dimensions)  ·  \(stringValue(asset["kind"]))", style: "font-size:10px;color:#77777b;"), to: details)
+            append(details, to: row)
+            append(row, to: list)
+        }
+        if visible == 0 {
+            append(makeElement("p", text: allRows.isEmpty ? "These catalogs have no differences." : "No changed renditions match your search.", style: """
+            padding:16px;color:#77777b;font-size:12px;text-align:center;
+            """), to: list)
+        }
+    }
+    let listBox = MainThreadBox(list)
+    let rowsSearchBox = MainThreadBox(search)
+    search["oninput"] = .object(JSClosure { _ -> JSValue in
+        return runOnBrowserThread {
+            let query = rowsSearchBox.value["value"].string ?? ""
+            listBox.value["textContent"] = .string("")
+            let normalized = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            var visible = 0
+            for (kind, asset) in allRows {
+                let name = stringValue(asset["rendition_name"])
+                let facet = stringValue(asset["facet_name"])
+                let dimensions = "\(stringValue(asset["width"])) × \(stringValue(asset["height"]))"
+                if !normalized.isEmpty && !("\(name) \(facet) \(dimensions) \(kind)".lowercased().contains(normalized)) { continue }
+                visible += 1
+                let row = makeElement("div", style: "display:flex;align-items:center;gap:10px;padding:10px;margin:4px 0;border:1px solid #d7d7d7;border-radius:7px;background:#fafafa;min-width:0;")
+                let tint = kind == "Added" ? "#16834a" : "#b44747"
+                append(makeElement("span", text: kind.uppercased(), style: "flex:0 0 62px;text-align:center;padding:5px 4px;border-radius:5px;background:\(kind == "Added" ? "#e5f5eb" : "#f8e9e9");color:\(tint);font-size:9px;font-weight:700;"), to: row)
+                let details = makeElement("div", style: "min-width:0;display:flex;flex-direction:column;gap:3px;")
+                append(makeElement("strong", text: name, style: "font-size:12px;overflow-wrap:anywhere;"), to: details)
+                append(makeElement("span", text: facet, style: "font-size:10px;color:#77777b;overflow-wrap:anywhere;"), to: details)
+                append(makeElement("span", text: "\(dimensions)  ·  \(stringValue(asset["kind"]))", style: "font-size:10px;color:#77777b;"), to: details)
+                append(details, to: row)
+                append(row, to: listBox.value)
+            }
+            if visible == 0 {
+                append(makeElement("p", text: allRows.isEmpty ? "These catalogs have no differences." : "No changed renditions match your search.", style: "padding:16px;color:#77777b;font-size:12px;text-align:center;"), to: listBox.value)
+            }
+            return .undefined
+        }
+    })
+    renderDiffRows("")
+    append(search, to: welcome)
+    append(list, to: welcome)
+}
+
+func showDiffPicker() {
+    welcome["textContent"] = .string("")
+    welcome["style"].object!["cssText"] = .string("""
+    position:relative;display:flex;flex-direction:column;align-items:stretch;
+    text-align:left;min-width:0;min-height:0;background:#ececec;overflow:auto;
+    """)
+    let toolbar = makeElement("header", style: """
+    flex:0 0 auto;min-height:58px;box-sizing:border-box;padding:10px 14px;
+    display:flex;align-items:center;gap:12px;border-bottom:1px solid #d0d0d0;background:#e9e9e9;
+    """)
+    let back = makeElement("button", text: "‹ Welcome", style: """
+    padding:7px 10px;border:1px solid #c7c7c7;border-radius:6px;background:#f7f7f7;
+    color:#222;font-size:12px;cursor:pointer;
+    """)
+    back.setAttribute!("type", "button")
+    back["onclick"] = .object(JSClosure { _ -> JSValue in
+        return runOnBrowserThread { showWelcomeScreen(); return .undefined }
+    })
+    append(back, to: toolbar)
+    append(makeElement("strong", text: "Diff Catalogs", style: "font-size:14px;font-weight:600;"), to: toolbar)
+    append(toolbar, to: welcome)
+
+    let card = makeElement("section", style: """
+    box-sizing:border-box;width:min(100% - 32px,620px);margin:28px auto;padding:20px;
+    border:1px solid #d0d0d0;border-radius:10px;background:#f7f7f7;
+    box-shadow:0 5px 18px rgba(0,0,0,.06);
+    """)
+    append(makeElement("h2", text: "Compare two asset catalogs", style: "margin:0 0 6px;font-size:18px;font-weight:600;"), to: card)
+    append(makeElement("p", text: "Choose the older catalog on the left and the newer catalog on the right. Samra will list renditions that were added or removed.", style: "margin:0 0 18px;color:#77777b;font-size:12px;line-height:1.5;"), to: card)
+
+    let leftInput = makeElement("input")
+    leftInput["type"] = .string("file")
+    leftInput["accept"] = .string(".car,application/octet-stream")
+    leftInput["style"].object!["cssText"] = .string("display:block;width:100%;margin-top:8px;font-size:12px;")
+    let rightInput = makeElement("input")
+    rightInput["type"] = .string("file")
+    rightInput["accept"] = .string(".car,application/octet-stream")
+    rightInput["style"].object!["cssText"] = .string("display:block;width:100%;margin-top:8px;font-size:12px;")
+
+    append(makeElement("label", text: "Left catalog", style: "display:block;margin-bottom:16px;font-size:12px;font-weight:600;"), to: card)
+    append(leftInput, to: card)
+    append(makeElement("label", text: "Right catalog", style: "display:block;margin:18px 0 0;font-size:12px;font-weight:600;"), to: card)
+    append(rightInput, to: card)
+
+    let compareButton = makeElement("button", text: "Start Diff", style: """
+    margin-top:22px;padding:9px 15px;border:1px solid #1769bd;border-radius:6px;
+    background:#087cff;color:white;font-size:12px;font-weight:600;cursor:pointer;
+    """)
+    compareButton.setAttribute!("type", "button")
+    let compareButtonBox = MainThreadBox(compareButton)
+    let leftInputBox = MainThreadBox(leftInput)
+    let rightInputBox = MainThreadBox(rightInput)
+    let success = JSClosure { arguments -> JSValue in
+        let json = arguments.first?.string ?? "{}"
+        return runOnBrowserThread { renderDiffResults(json); return .undefined }
+    }
+    let failure = JSClosure { arguments -> JSValue in
+        let message = arguments.first?.string ?? "Unknown comparison error"
+        return runOnBrowserThread {
+            compareButtonBox.value["textContent"] = .string("Comparison failed")
+            compareButtonBox.value.setAttribute!("title", message)
+            compareButtonBox.value["disabled"] = .boolean(false)
+            return .undefined
+        }
+    }
+    compareButton["onclick"] = .object(JSClosure { _ -> JSValue in
+        guard let leftFiles = leftInputBox.value["files"].object,
+              let leftFile = leftFiles[0].object,
+              let rightFiles = rightInputBox.value["files"].object,
+              let rightFile = rightFiles[0].object else {
+            compareButtonBox.value["textContent"] = .string("Choose both files first")
+            return .undefined
+        }
+        compareButtonBox.value["textContent"] = .string("Comparing catalogs…")
+        compareButtonBox.value["disabled"] = .boolean(true)
+        let bridge = JSObject.global["SamraBrowser"].object!
+        _ = bridge["compareFiles"].function!.callAsFunction(arguments: [
+            .object(leftFile), .object(rightFile), .object(success), .object(failure)
+        ])
+        return .undefined
+    })
+    append(compareButton, to: card)
+    append(card, to: welcome)
 }
 
 func renderArchive(_ json: String) {
