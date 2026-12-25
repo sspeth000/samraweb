@@ -275,6 +275,47 @@ func showPreview(_ response: [String: Any], in pane: JSObject) {
     }
     append(previewBox, to: pane)
 
+    let actionBar = makeElement("div", style: "display:flex;flex-wrap:wrap;gap:7px;margin:-7px 0 16px;")
+    func addRenditionAction(_ label: String, _ method: String, _ values: [JSValue] = []) {
+        let button = makeElement("button", text: label, style: """
+        padding:6px 9px;border:1px solid #c7c7c7;border-radius:6px;
+        background:#f7f7f7;color:#222;font-size:11px;cursor:pointer;
+        """)
+        button.setAttribute!("type", "button")
+        let buttonBox = MainThreadBox(button)
+        let success = JSClosure { _ -> JSValue in
+            return runOnBrowserThread {
+                buttonBox.value["textContent"] = .string("Done")
+                return .undefined
+            }
+        }
+        let failure = JSClosure { arguments -> JSValue in
+            let message = arguments.first?.string ?? "The action failed."
+            return runOnBrowserThread {
+                buttonBox.value["textContent"] = .string("Unavailable")
+                buttonBox.value.setAttribute!("title", message)
+                return .undefined
+            }
+        }
+        button["onclick"] = .object(JSClosure { _ -> JSValue in
+            buttonBox.value["disabled"] = .boolean(true)
+            let bridge = JSObject.global["SamraBrowser"].object!
+            var arguments = values
+            arguments.append(.object(success))
+            arguments.append(.object(failure))
+            _ = bridge[method].function!.callAsFunction(arguments: arguments)
+            return .undefined
+        })
+        append(button, to: actionBar)
+    }
+    addRenditionAction("Copy Name", "copyName", [.string(title)])
+    if stringValue(preview["kind"]) == "image" {
+        addRenditionAction("Copy Image", "copyPreviewImage")
+        addRenditionAction("Save as PNG", "savePreviewAs", [.string("png"), .string(title + ".png")])
+        addRenditionAction("Save as JPEG", "savePreviewAs", [.string("jpeg"), .string(title + ".jpg")])
+    }
+    append(actionBar, to: pane)
+
     append(makeElement("h3", text: "Rendition Information", style: """
     margin:4px 0 8px;font-size:13px;font-weight:600;
     """), to: pane)
