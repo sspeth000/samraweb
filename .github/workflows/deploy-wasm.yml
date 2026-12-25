@@ -21,18 +21,64 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Install Swift, the WebAssembly SDK, and build
+      # Keep one pinned compiler and the matching WASM SDK between runs.
+      - name: Cache Swift toolchain and WASM SDK
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.local/share/swiftly
+            ~/.local/bin
+            ~/.swiftpm/swift-sdks
+          key: samra-swift-6.4.4-wasm-sdk-ubuntu24-v1
+
+      - name: Cache SwiftPM dependencies and build products
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/org.swift.swiftpm
+            web/.build
+          key: samra-swiftpm-ubuntu24-${{ hashFiles('web/Package.swift', 'web/Package.resolved') }}
+          restore-keys: |
+            samra-swiftpm-ubuntu24-
+
+      - name: Set up the pinned Swift toolchain and build
         working-directory: web
+        shell: bash
         run: |
-          curl -O https://download.swift.org/swiftly/linux/swiftly-x86_64.tar.gz
-          tar zxf swiftly-x86_64.tar.gz
-          ./swiftly init --quiet-shell-followup
-          . "${SWIFTLY_HOME_DIR:-$HOME/.local/share/swiftly}/env.sh"
+          set -euo pipefail
+
+          export SWIFTLY_HOME_DIR="$HOME/.local/share/swiftly"
+          export SWIFTLY_BIN_DIR="$HOME/.local/bin"
+          mkdir -p "$SWIFTLY_HOME_DIR" "$SWIFTLY_BIN_DIR"
+
+          # Install Swiftly only on a cache miss.
+          if [ ! -x "$SWIFTLY_BIN_DIR/swiftly" ]; then
+            curl -fsSL https://download.swift.org/swiftly/linux/swiftly-x86_64.tar.gz -o "$RUNNER_TEMP/swiftly.tar.gz"
+            tar -xzf "$RUNNER_TEMP/swiftly.tar.gz" -C "$RUNNER_TEMP"
+            "$RUNNER_TEMP/swiftly" init --quiet-shell-followup
+          fi
+
+          source "$SWIFTLY_HOME_DIR/env.sh"
           hash -r
-          swiftly install 6.4.4
+
+          # Remove any stale Swiftly-managed compiler versions. Samra uses 6.4.4 only.
+          if [ -d "$SWIFTLY_HOME_DIR/toolchains" ]; then
+            find "$SWIFTLY_HOME_DIR/toolchains" -mindepth 1 -maxdepth 1 -type d ! -name '6.4.4' -exec rm -rf {} +
+          fi
+
+          if [ ! -d "$SWIFTLY_HOME_DIR/toolchains/6.4.4" ]; then
+            swiftly install 6.4.4
+          fi
           swiftly use 6.4.4
+
+          test "$(swift --version | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)" = "6.4.4"
           swift --version
-          swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
+
+          WASM_SDK_NAME="swift-6.4.4-RELEASE_wasm"
+          if ! swift sdk list | grep -Fq "$WASM_SDK_NAME"; then
+            swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
+          fi
+
           swift package --swift-sdk swift-6.4.4-RELEASE_wasm js -c release
 
       - name: Assemble GitHub Pages site
