@@ -224,25 +224,8 @@ export function installSamraBridge(parser) {
         const mime = isJPEG ? "image/jpeg" : "image/png";
         const name = safeFileName(fileName || ("rendition." + (isJPEG ? "jpg" : "png")));
 
-        // iOS Safari is more reliable when a file is handed to its native share
-        // sheet. The user can choose Save to Files from that sheet.
-        if (typeof File !== "undefined" && typeof navigator.share === "function") {
-          const file = new File([blob], name, { type: mime });
-          if (typeof navigator.canShare !== "function" || navigator.canShare({ files: [file] })) {
-            const sharing = navigator.share({ files: [file], title: name });
-            sharing.then(
-              () => report(onSuccess, { format: mime, fileName: name, method: "share-sheet" }),
-              (error) => {
-                if (error?.name === "AbortError") return;
-                // A rejected share sheet can fall back to a normal browser download.
-                triggerBlobDownload(blob, name);
-                report(onSuccess, { format: mime, fileName: name, method: "download" });
-              },
-            );
-            return;
-          }
-        }
-
+        // Match the catalog rendition exporter: create a Blob URL and click
+        // a hidden download anchor. Do not invoke the iOS share sheet.
         triggerBlobDownload(blob, name);
         report(onSuccess, { format: mime, fileName: name, method: "download" });
       } catch (error) { fail(onError, error); }
