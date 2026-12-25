@@ -74,8 +74,10 @@ export class SamraArchive {
         return takeFromExternrefTable0(ret[0]);
     }
     /**
-     * Match the original Swift diff's identity rule: rendition names are
-     * compared, then left-only entries are Added and right-only entries Removed.
+     * Compare rendition identity and content. A stable identity is the facet,
+     * rendition name, and CoreUI key tuple. Matching identities are then checked
+     * for metadata and source-payload changes instead of being blindly counted
+     * as unchanged by name alone.
      * @param {SamraArchive} other
      * @returns {any}
      */

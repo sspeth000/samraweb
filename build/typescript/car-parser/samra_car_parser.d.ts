@@ -530,8 +530,10 @@ export class SamraArchive {
     diagnosticsSummary(): any;
     diagnostics(): any;
     /**
-     * Match the original Swift diff's identity rule: rendition names are
-     * compared, then left-only entries are Added and right-only entries Removed.
+     * Compare rendition identity and content. A stable identity is the facet,
+     * rendition name, and CoreUI key tuple. Matching identities are then checked
+     * for metadata and source-payload changes instead of being blindly counted
+     * as unchanged by name alone.
      */
     diffAgainst(other: SamraArchive): any;
     /**
