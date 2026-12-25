@@ -125,10 +125,10 @@ width:max-content;max-width:100%;margin-top:40px;
 """)
 
 let fileInput = makeElement("input")
-let fileInputBox = MainThreadBox(fileInput)
+
 fileInput["type"] = .string("file")
 fileInput["accept"] = .string(".car,application/octet-stream")
-fileInput["hidden"] = .boolean(true)
+fileInput["style"].object!["cssText"] = .string("position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;")
 
 let status = makeElement("p", text: "Swift and Rust WebAssembly runtimes initialized.", style: """
 position:absolute;right:12px;bottom:34px;left:12px;margin:0;
@@ -138,11 +138,11 @@ status.setAttribute!("role", "status")
 status.setAttribute!("aria-live", "polite")
 let statusBox = MainThreadBox(status)
 
-let openButton = makeElement("button", style: """
+let openButton = makeElement("label", style: """
 display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:0;
 color:#1d1d1f;text-align:left;background:transparent;border:0;border-radius:5px;cursor:pointer;
 """)
-openButton.setAttribute!("type", "button")
+openButton.setAttribute!("for", "samra-file-input")
 let folderIcon = makeElement("span", text: "▱", style: """
 flex:0 0 36px;width:36px;color:#087cff;font-size:36px;line-height:1;text-align:center;
 """)
@@ -293,18 +293,11 @@ func renderArchive(_ json: String) {
     let titleGroup = makeElement("div", style: "min-width:0;display:flex;flex-direction:column;gap:3px;")
     append(makeElement("strong", text: fileName, style: "font-size:13px;font-weight:600;overflow-wrap:anywhere;"), to: titleGroup)
     append(makeElement("span", text: "\(assets.count) catalog renditions · \(stringValue(documentInfo["RenditionCount"])) total in archive", style: "font-size:11px;color:#77777b;"), to: titleGroup)
-    let reopen = makeElement("button", text: "Open another…", style: """
+    let reopen = makeElement("label", text: "Open another…", style: """
     flex:0 0 auto;padding:7px 11px;border:1px solid #c7c7c7;border-radius:6px;
     background:#f7f7f7;color:#222;font-size:12px;cursor:pointer;
     """)
-    reopen.setAttribute!("type", "button")
-    reopen["onclick"] = .object(JSClosure { _ -> JSValue in
-        MainActor.assumeIsolated {
-            _ = fileInputBox.value.click!()
-            return .undefined
-        }
-    })
-    append(titleGroup, to: toolbar)
+    reopen.setAttribute!("for", "samra-file-input")
     append(reopen, to: toolbar)
 
     let browserLayout = makeElement("div", style: "flex:1;min-height:0;")
@@ -360,7 +353,7 @@ func renderArchive(_ json: String) {
                 return .undefined
             }
         }
-        _ = bridge.preview!(assetId, .object(success), .object(failure))
+        _ = bridge["preview"].function!.callAsFunction(arguments: [.string(assetId), .object(success), .object(failure)])
     }
 
     func renderRows(_ query: String) {
@@ -421,13 +414,6 @@ func renderArchive(_ json: String) {
     }
 }
 
-openButton["onclick"] = .object(JSClosure { _ -> JSValue in
-    return MainActor.assumeIsolated {
-        _ = fileInputBox.value.click!()
-        return .undefined
-    }
-})
-
 fileInput["onchange"] = .object(JSClosure { _ -> JSValue in
     return MainActor.assumeIsolated {
         guard let files = fileInputBox.value["files"].object,
@@ -451,7 +437,7 @@ fileInput["onchange"] = .object(JSClosure { _ -> JSValue in
                 return .undefined
             }
         }
-        _ = bridge.openFile!(selectedFile, .object(success), .object(failure))
+        _ = bridge["openFile"].function!.callAsFunction(arguments: [.object(selectedFile), .object(success), .object(failure)])
         return .undefined
     }
 })
