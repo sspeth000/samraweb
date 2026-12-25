@@ -1,6 +1,11 @@
 import Foundation
 import JavaScriptKit
 
+private final class MainThreadBox<T>: @unchecked Sendable {
+    let value: T
+    init(_ value: T) { self.value = value }
+}
+
 let document = JSObject.global.document.object!
 let body = document["body"].object!
 
@@ -338,20 +343,23 @@ func renderArchive(_ json: String) {
         guard let assetId = asset["id"] as? String else { return }
         selectedAssetId = assetId
         let bridge = JSObject.global["SamraBrowser"].object!
+        let previewPaneBox = MainThreadBox(previewPane)
+        let statusBox = MainThreadBox(status)
         let success = JSClosure { arguments in
-            MainActor.assumeIsolated {
-                let response = parseJSON(arguments.first?.string ?? "{}")
-                showPreview(response, in: previewPane)
+            let json = arguments.first?.string ?? "{}"
+            return MainActor.assumeIsolated {
+                showPreview(parseJSON(json), in: previewPaneBox.value)
                 return JSValue.undefined
             }
         }
         let failure = JSClosure { arguments in
-            MainActor.assumeIsolated {
-                status["textContent"] = .string("Preview failed: \(arguments.first?.string ?? "Unknown parser error")")
+            let message = arguments.first?.string ?? "Unknown parser error"
+            return MainActor.assumeIsolated {
+                statusBox.value["textContent"] = .string("Preview failed: \(message)")
                 return JSValue.undefined
             }
         }
-        _ = bridge["preview"].callAsFunction(assetId, .object(success), .object(failure))
+        _ = bridge.preview(assetId, .object(success), .object(failure))
     }
 
     func renderRows(_ query: String) {
@@ -379,10 +387,12 @@ func renderArchive(_ json: String) {
             append(makeElement("span", text: facet, style: "width:100%;margin-top:3px;color:#77777b;font-size:10px;overflow-wrap:anywhere;"), to: row)
             let dimensions = "\(stringValue(asset["width"])) × \(stringValue(asset["height"]))  ·  \(stringValue(asset["kind"]))"
             append(makeElement("span", text: dimensions, style: "margin-top:4px;color:#77777b;font-size:10px;"), to: row)
+            let assetBox = MainThreadBox(asset)
+            let searchInputBox = MainThreadBox(searchInput)
             row["onclick"] = .object(JSClosure { _ in
-                MainActor.assumeIsolated {
-                    selectAsset(asset)
-                    renderRows(searchInput["value"].string ?? "")
+                return MainActor.assumeIsolated {
+                    selectAsset(assetBox.value)
+                    renderRows(searchInputBox.value["value"].string ?? "")
                     return JSValue.undefined
                 }
             })
@@ -394,9 +404,10 @@ func renderArchive(_ json: String) {
         }
     }
 
+    let searchInputBox = MainThreadBox(searchInput)
     searchInput["oninput"] = .object(JSClosure { _ in
-        MainActor.assumeIsolated {
-            renderRows(searchInput["value"].string ?? "")
+        return MainActor.assumeIsolated {
+            renderRows(searchInputBox.value["value"].string ?? "")
             return JSValue.undefined
         }
     })
@@ -409,37 +420,40 @@ func renderArchive(_ json: String) {
     }
 }
 
+let fileInputBox = MainThreadBox(fileInput)
 openButton["onclick"] = .object(JSClosure { _ in
-    MainActor.assumeIsolated {
-        _ = fileInput.click!()
+    return MainActor.assumeIsolated {
+        _ = fileInputBox.value.click()
         return JSValue.undefined
     }
 })
 
 fileInput["onchange"] = .object(JSClosure { _ in
-    MainActor.assumeIsolated {
-        guard let files = fileInput["files"].object,
+    return MainActor.assumeIsolated {
+        guard let files = fileInputBox.value["files"].object,
               let selectedFile = files[0].object else {
             return JSValue.undefined
         }
 
-        status["textContent"] = .string("Reading and parsing \(selectedFile["name"].string ?? "asset catalog")…")
+        statusBox.value["textContent"] = .string("Reading and parsing \(selectedFile["name"].string ?? "asset catalog")…")
         let bridge = JSObject.global["SamraBrowser"].object!
         let success = JSClosure { arguments in
-            MainActor.assumeIsolated {
-                renderArchive(arguments.first?.string ?? "{}")
+            let json = arguments.first?.string ?? "{}"
+            return MainActor.assumeIsolated {
+                renderArchive(json)
                 return JSValue.undefined
             }
         }
         let failure = JSClosure { arguments in
-            MainActor.assumeIsolated {
-                status["textContent"] = .string("Could not open catalog: \(arguments.first?.string ?? "Unknown parser error")")
+            let message = arguments.first?.string ?? "Unknown parser error"
+            return MainActor.assumeIsolated {
+                statusBox.value["textContent"] = .string("Could not open catalog: \(message)")
                 return JSValue.undefined
             }
         }
-        _ = bridge["openFile"].callAsFunction(selectedFile, .object(success), .object(failure))
+        _ = bridge.openFile(selectedFile, .object(success), .object(failure))
         return JSValue.undefined
     }
 })
 
-_ = JSObject.global.console.log!("Samra Swift interface initialized.")
+_ = JSObject.global.console.log("Samra Swift interface initialized.")
