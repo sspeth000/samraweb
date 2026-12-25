@@ -5,6 +5,7 @@ export function installSamraBridge(parser) {
   let assetsById = new Map();
   let currentPreviewURL = null;
   let currentPreviewExports = null;
+  let thumbnailCache = new Map();
   let archiveFileName = "Samra.car";
 
   const asBytes = (value) => {
@@ -104,6 +105,10 @@ export function installSamraBridge(parser) {
           throw new Error("The Rust asset-catalog parser is not available.");
         }
 
+        for (const cached of thumbnailCache.values()) {
+          if (cached?.url?.startsWith("blob:")) URL.revokeObjectURL(cached.url);
+        }
+        thumbnailCache.clear();
         const bytes = new Uint8Array(await file.arrayBuffer());
         const loadedArchive = parser.SamraArchive.fromBytes(bytes);
         const documentInfo = loadedArchive.documentInfo();
@@ -230,6 +235,39 @@ export function installSamraBridge(parser) {
         const downloadBlob = new Blob([blob], { type: "application/octet-stream" });
         triggerBlobDownload(downloadBlob, name);
         report(onSuccess, { format: mime, fileName: name, method: "download" });
+      } catch (error) { fail(onError, error); }
+    },
+
+    thumbnail(assetId, onSuccess, onError) {
+      try {
+        if (!archive) throw new Error("Open an asset catalog first.");
+        const asset = assetsById.get(assetId);
+        if (!asset) throw new Error("The selected rendition could not be found.");
+        if (thumbnailCache.has(assetId)) {
+          report(onSuccess, thumbnailCache.get(assetId));
+          return;
+        }
+
+        let result = { kind: "none" };
+        if (asset.legacy_entry_id) {
+          const payload = archive.getDisplayPayload(asset.legacy_entry_id);
+          if (payload.preview_strategy === "img-binary" || payload.preview_strategy === "document") {
+            const blob = new Blob([asBytes(payload.bytes)], { type: payload.mime_type || "application/octet-stream" });
+            result = { kind: "image", url: URL.createObjectURL(blob) };
+          } else if (payload.preview_strategy === "canvas-rgba") {
+            const canvas = document.createElement("canvas");
+            canvas.width = payload.width;
+            canvas.height = payload.height;
+            const context = canvas.getContext("2d");
+            if (!context) throw new Error("The browser could not create a thumbnail.");
+            context.putImageData(new ImageData(new Uint8ClampedArray(payload.rgba), payload.width, payload.height), 0, 0);
+            result = { kind: "image", url: canvas.toDataURL("image/png") };
+          } else if (payload.preview_strategy === "color-swatch") {
+            result = { kind: "color", cssColor: payload.css_color || "transparent" };
+          }
+        }
+        thumbnailCache.set(assetId, result);
+        report(onSuccess, result);
       } catch (error) { fail(onError, error); }
     },
 
