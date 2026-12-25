@@ -138,14 +138,6 @@ jobs:
           find "$RUST_PACKAGE_DIR" -maxdepth 1 -type f -name '*.d.ts' \
             -exec cp {} build/typescript/car-parser/ \;
 
-          # web/ contains browser runtime assets only. Swift and Rust sources stay in build/.
-          mkdir -p web/wasm/car-parser
-          rsync -a --delete \
-            --exclude='*.d.ts' \
-            --exclude='package.json' \
-            --exclude='README.md' \
-            "$RUST_PACKAGE_DIR/" web/wasm/car-parser/
-
           rsync -a --delete \
             --exclude=node_modules/ \
             --exclude='*.d.ts' \
@@ -153,6 +145,14 @@ jobs:
             --exclude=package-lock.json \
             --exclude=index.js \
             "$PACKAGE_DIR/" web/wasm/
+
+          # web/ contains browser runtime assets only. Swift and Rust sources stay in build/.
+          mkdir -p web/wasm/car-parser
+          rsync -a --delete \
+            --exclude='*.d.ts' \
+            --exclude='package.json' \
+            --exclude='README.md' \
+            "$RUST_PACKAGE_DIR/" web/wasm/car-parser/
 
           mkdir -p _site/web/assets
           cp index.html _site/index.html
