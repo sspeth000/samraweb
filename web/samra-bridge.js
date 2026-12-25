@@ -239,6 +239,8 @@ export function installSamraBridge(parser) {
         const asset = assetsById.get(assetId);
         if (!asset) throw new Error("The selected rendition could not be found.");
 
+        if (currentPreviewURL?.startsWith("blob:")) URL.revokeObjectURL(currentPreviewURL);
+        currentPreviewURL = null;
         const rendition = archive.getRenditionInfo({ assetId });
         let preview = { kind: "none", message: "No preview is available for this rendition." };
 
@@ -246,7 +248,6 @@ export function installSamraBridge(parser) {
           const payload = archive.getDisplayPayload(asset.legacy_entry_id);
 
           if (payload.preview_strategy === "img-binary" || payload.preview_strategy === "document") {
-            if (currentPreviewURL) URL.revokeObjectURL(currentPreviewURL);
             currentPreviewURL = URL.createObjectURL(
               new Blob([payload.bytes], { type: payload.mime_type || "application/octet-stream" }),
             );
@@ -266,7 +267,8 @@ export function installSamraBridge(parser) {
               0,
               0,
             );
-            preview = { kind: "image", url: canvas.toDataURL("image/png"), mimeType: "image/png" };
+            currentPreviewURL = canvas.toDataURL("image/png");
+            preview = { kind: "image", url: currentPreviewURL, mimeType: "image/png" };
           } else if (payload.preview_strategy === "color-swatch") {
             preview = { kind: "color", cssColor: payload.css_color, colorSpace: payload.color_space };
           } else if (payload.preview_strategy === "download-only") {
