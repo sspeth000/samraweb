@@ -86,7 +86,18 @@ jobs:
           mkdir -p _site/web/wasm _site/web/assets
           cp index.html _site/index.html
           cp web/assets/samra-app-icon.png _site/web/assets/samra-app-icon.png
-          cp -R web/.build/plugins/PackageToJS/outputs/Package/. _site/web/wasm/
+          PACKAGE_DIR="web/.build/plugins/PackageToJS/outputs/Package"
+
+          # Install the WASI shim declared by PackageToJS, then bundle it into
+          # browser-native ES modules. Browsers cannot resolve bare npm imports.
+          npm install --prefix "$PACKAGE_DIR" --omit=dev --no-audit --no-fund
+          npx --yes esbuild@0.25.0 "$PACKAGE_DIR/index.js" \
+            --bundle \
+            --format=esm \
+            --platform=browser \
+            --outfile="$PACKAGE_DIR/index.bundle.js"
+
+          cp -R "$PACKAGE_DIR/." _site/web/wasm/
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
