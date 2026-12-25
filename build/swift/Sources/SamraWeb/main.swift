@@ -125,6 +125,7 @@ width:max-content;max-width:100%;margin-top:40px;
 """)
 
 let fileInput = makeElement("input")
+fileInput.setAttribute!("id", "samra-file-input")
 
 fileInput["type"] = .string("file")
 fileInput["accept"] = .string(".car,application/octet-stream")
@@ -416,7 +417,7 @@ func renderArchive(_ json: String) {
 
 fileInput["onchange"] = .object(JSClosure { _ -> JSValue in
     return MainActor.assumeIsolated {
-        guard let files = fileInputBox.value["files"].object,
+        guard let files = fileInput["files"].object,
               let selectedFile = files[0].object else {
             return .undefined
         }
