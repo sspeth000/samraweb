@@ -504,7 +504,7 @@ func showDiffPicker() {
     box-shadow:0 5px 18px rgba(0,0,0,.06);
     """)
     append(makeElement("h2", text: "Compare two asset catalogs", style: "margin:0 0 6px;font-size:18px;font-weight:600;"), to: card)
-    append(makeElement("p", text: "Choose the older catalog on the left and the newer catalog on the right. Samra will list renditions that were added or removed.", style: "margin:0 0 18px;color:#77777b;font-size:12px;line-height:1.5;"), to: card)
+    append(makeElement("p", text: "Choose the newer catalog on the left and the older catalog on the right. Renditions found only on the left are marked Added; renditions found only on the right are marked Removed.", style: "margin:0 0 18px;color:#77777b;font-size:12px;line-height:1.5;"), to: card)
 
     let leftInput = makeElement("input")
     leftInput["type"] = .string("file")
