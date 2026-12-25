@@ -636,6 +636,8 @@ func renderArchive(_ json: String) {
     text-align:left;min-width:0;min-height:0;background:#ececec;overflow:hidden;
     """)
 
+    sidebar["style"].object!["display"] = .string("none")
+    window["style"].object!["gridTemplateColumns"] = .string("minmax(0,1fr)")
     emptyRecents["textContent"] = .string("\(fileName)\n\(assets.count) catalog renditions")
     status["textContent"] = .string("Loaded \(assets.count) renditions from \(fileName).")
     // These welcome-window footer controls overlap the catalog browser once it is open.
@@ -656,6 +658,7 @@ func renderArchive(_ json: String) {
     background:#f7f7f7;color:#222;font-size:12px;cursor:pointer;
     """)
     reopen.setAttribute!("for", "samra-file-input")
+    append(titleGroup, to: toolbar)
     append(reopen, to: toolbar)
 
     let exportButton = makeElement("button", text: "Export All", style: """
