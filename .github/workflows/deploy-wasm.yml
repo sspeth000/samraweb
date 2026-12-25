@@ -51,9 +51,19 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             build/rust/target
-          key: samra-rust-wasm-${{ runner.os }}-${{ hashFiles('build/rust/Cargo.toml') }}
+          key: samra-rust-wasm-${{ runner.os }}-${{ hashFiles('build/rust/Cargo.toml', 'build/rust/Cargo.lock') }}
           restore-keys: |
             samra-rust-wasm-${{ runner.os }}-
+
+      - name: Test and lint the Rust asset-catalog parser
+        working-directory: build/rust
+        run: |
+          set -euo pipefail
+          cargo test --locked
+          cargo fmt --check
+
+      - name: Check browser JavaScript syntax
+        run: node --check web/samra-bridge.js
 
       # Run wasm-pack from the crate directory. Its --out-dir is relative to
       # the current working directory, not the repository root.
