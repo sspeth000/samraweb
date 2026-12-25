@@ -19,5 +19,6 @@ let package = Package(
                 .unsafeFlags(["-swift-version", "5"])
             ]
         )
-    ]
+    ],
+    swiftLanguageModes: [.v5]
 )
