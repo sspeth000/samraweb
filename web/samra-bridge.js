@@ -4,6 +4,77 @@ export function installSamraBridge(parser) {
   let archive = null;
   let assetsById = new Map();
   let currentPreviewURL = null;
+  let archiveFileName = "Samra.car";
+
+  const asBytes = (value) => {
+    if (value instanceof Uint8Array) return value;
+    if (value instanceof ArrayBuffer) return new Uint8Array(value);
+    if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+    if (Array.isArray(value)) return Uint8Array.from(value);
+    throw new Error("The parser returned an unsupported byte buffer.");
+  };
+  const safeFileName = (value, fallback = "rendition.bin") => {
+    const name = String(value || fallback).replace(/[\\/:*?"<>|\\u0000-\\u001f]/g, "_").trim();
+    return name || fallback;
+  };
+  const triggerDownload = (bytes, mimeType, fileName) => {
+    const blob = new Blob([asBytes(bytes)], { type: mimeType || "application/octet-stream" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = safeFileName(fileName);
+    anchor.style.display = "none";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+  const crc32 = (bytes) => {
+    let crc = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) {
+      crc ^= bytes[i];
+      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  };
+  const write16 = (view, offset, value) => view.setUint16(offset, value, true);
+  const write32 = (view, offset, value) => view.setUint32(offset, value >>> 0, true);
+  const makeZip = (files) => {
+    const encoder = new TextEncoder();
+    const localParts = [];
+    const centralParts = [];
+    let offset = 0;
+    for (const file of files) {
+      const name = encoder.encode(file.path);
+      const bytes = asBytes(file.bytes);
+      if (bytes.length > 0xffffffff || offset > 0xffffffff) throw new Error("This catalog is too large for a standard ZIP archive.");
+      const checksum = crc32(bytes);
+      const local = new Uint8Array(30 + name.length);
+      const lv = new DataView(local.buffer);
+      write32(lv, 0, 0x04034b50); write16(lv, 4, 20); write16(lv, 6, 0x0800);
+      write16(lv, 8, 0); write16(lv, 10, 0); write16(lv, 12, 0x21);
+      write32(lv, 14, checksum); write32(lv, 18, bytes.length); write32(lv, 22, bytes.length);
+      write16(lv, 26, name.length); write16(lv, 28, 0); local.set(name, 30);
+      localParts.push(local, bytes);
+      const central = new Uint8Array(46 + name.length);
+      const cv = new DataView(central.buffer);
+      write32(cv, 0, 0x02014b50); write16(cv, 4, 20); write16(cv, 6, 20);
+      write16(cv, 8, 0x0800); write16(cv, 10, 0); write16(cv, 12, 0); write16(cv, 14, 0x21);
+      write32(cv, 16, checksum); write32(cv, 20, bytes.length); write32(cv, 24, bytes.length);
+      write16(cv, 28, name.length); write16(cv, 30, 0); write16(cv, 32, 0);
+      write16(cv, 34, 0); write16(cv, 36, 0); write32(cv, 38, 0); write32(cv, 42, offset);
+      central.set(name, 46); centralParts.push(central);
+      offset += local.length + bytes.length;
+    }
+    if (files.length > 0xffff || offset > 0xffffffff) throw new Error("This catalog exceeds standard ZIP archive limits.");
+    const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0);
+    const end = new Uint8Array(22);
+    const ev = new DataView(end.buffer);
+    write32(ev, 0, 0x06054b50); write16(ev, 4, 0); write16(ev, 6, 0);
+    write16(ev, 8, files.length); write16(ev, 10, files.length);
+    write32(ev, 12, centralSize); write32(ev, 16, offset); write16(ev, 20, 0);
+    return new Blob([...localParts, ...centralParts, end], { type: "application/zip" });
+  };
 
   const report = (callback, value) => {
     if (typeof callback === "function") callback(JSON.stringify(value));
@@ -29,7 +100,8 @@ export function installSamraBridge(parser) {
         const entriesById = new Map(entries.map((entry) => [entry.id, entry]));
 
         archive = loadedArchive;
-        assetsById = new Map(assets.map((asset) => [asset.id, {
+        archiveFileName = file.name || "Samra.car";
+        assetsById = new Map(assets.map((asset) => [
           ...asset,
           entry: asset.legacy_entry_id ? (entriesById.get(asset.legacy_entry_id) || null) : null,
         }]));
@@ -43,6 +115,40 @@ export function installSamraBridge(parser) {
       } catch (error) {
         fail(onError, error);
       }
+    },
+
+    downloadEntry(entryId, onSuccess, onError) {
+      try {
+        if (!archive) throw new Error("Open an asset catalog first.");
+        const payload = archive.getDownloadPayload(entryId);
+        triggerDownload(payload.bytes, payload.mime_type, payload.suggested_file_name || ("rendition." + (payload.suggested_extension || "bin")));
+        report(onSuccess, { fileName: payload.suggested_file_name, mimeType: payload.mime_type, preservesOriginalFormat: payload.preserves_original_format });
+      } catch (error) { fail(onError, error); }
+    },
+
+    exportAll(onSuccess, onError) {
+      try {
+        if (!archive) throw new Error("Open an asset catalog first.");
+        const plan = archive.planExport();
+        const jobs = Array.isArray(plan.jobs) ? plan.jobs : [];
+        if (jobs.length === 0) throw new Error("There are no supported files to export from this catalog.");
+        const files = jobs.map((job) => {
+          const payload = archive.getExportPayload(job.id);
+          return { path: payload.relative_path, bytes: payload.bytes };
+        });
+        const zip = makeZip(files);
+        const baseName = archiveFileName.replace(/\\.car$/i, "") || "Samra";
+        const url = URL.createObjectURL(zip);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = safeFileName(baseName + "-export.zip");
+        anchor.style.display = "none";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+        report(onSuccess, { fileCount: files.length, skippedCount: Array.isArray(plan.skipped) ? plan.skipped.length : 0, canonicalCoalesced: plan.canonical_coalesced || 0 });
+      } catch (error) { fail(onError, error); }
     },
 
     preview(assetId, onSuccess, onError) {
