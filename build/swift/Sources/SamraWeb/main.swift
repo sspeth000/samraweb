@@ -204,8 +204,36 @@ func showPreview(_ response: [String: Any], in pane: JSObject) {
     margin:0 0 6px;font-size:17px;font-weight:600;overflow-wrap:anywhere;
     """), to: pane)
     append(makeElement("p", text: stringValue(asset["facet_name"]), style: """
-    margin:0 0 16px;color:#77777b;font-size:12px;overflow-wrap:anywhere;
+    margin:0 0 10px;color:#77777b;font-size:12px;overflow-wrap:anywhere;
     """), to: pane)
+
+    if let entryId = asset["legacy_entry_id"] as? String {
+        let downloadButton = makeElement("button", text: "Download Rendition", style: """
+        margin:0 0 14px;padding:7px 11px;border:1px solid #b9cce5;border-radius:6px;
+        background:#e7f0fc;color:#174d8c;font-size:12px;font-weight:600;cursor:pointer;
+        """)
+        downloadButton.setAttribute!("type", "button")
+        let buttonBox = MainThreadBox(downloadButton)
+        let success = JSClosure { _ -> JSValue in
+            return runOnBrowserThread { buttonBox.value["textContent"] = .string("Downloaded"); return .undefined }
+        }
+        let failure = JSClosure { arguments -> JSValue in
+            let message = arguments.first?.string ?? "Unknown download error"
+            return runOnBrowserThread {
+                buttonBox.value["textContent"] = .string("Download failed")
+                buttonBox.value.setAttribute!("title", message)
+                return .undefined
+            }
+        }
+        let idBox = MainThreadBox(entryId)
+        downloadButton["onclick"] = .object(JSClosure { _ -> JSValue in
+            buttonBox.value["textContent"] = .string("Preparing…")
+            let bridge = JSObject.global["SamraBrowser"].object!
+            _ = bridge["downloadEntry"].function!.callAsFunction(arguments: [.string(idBox.value), .object(success), .object(failure)])
+            return .undefined
+        })
+        append(downloadButton, to: pane)
+    }
 
     let previewBox = makeElement("div", style: """
     min-height:220px;max-height:330px;margin:0 0 18px;padding:12px;
@@ -333,6 +361,38 @@ func renderArchive(_ json: String) {
     """)
     reopen.setAttribute!("for", "samra-file-input")
     append(reopen, to: toolbar)
+
+    let exportButton = makeElement("button", text: "Export All", style: """
+    flex:0 0 auto;padding:7px 11px;border:1px solid #b9cce5;border-radius:6px;
+    background:#e7f0fc;color:#174d8c;font-size:12px;font-weight:600;cursor:pointer;
+    """)
+    exportButton.setAttribute!("type", "button")
+    let exportButtonBox = MainThreadBox(exportButton)
+    let exportSuccess = JSClosure { arguments -> JSValue in
+        let result = parseJSON(arguments.first?.string ?? "{}")
+        let count = stringValue(result["fileCount"])
+        let skipped = stringValue(result["skippedCount"])
+        return runOnBrowserThread {
+            exportButtonBox.value["textContent"] = .string("Exported \\(count) files")
+            exportButtonBox.value.setAttribute!("title", "\\(skipped) unsupported items skipped")
+            return .undefined
+        }
+    }
+    let exportFailure = JSClosure { arguments -> JSValue in
+        let message = arguments.first?.string ?? "Unknown export error"
+        return runOnBrowserThread {
+            exportButtonBox.value["textContent"] = .string("Export failed")
+            exportButtonBox.value.setAttribute!("title", message)
+            return .undefined
+        }
+    }
+    exportButton["onclick"] = .object(JSClosure { _ -> JSValue in
+        exportButtonBox.value["textContent"] = .string("Preparing ZIP…")
+        let bridge = JSObject.global["SamraBrowser"].object!
+        _ = bridge["exportAll"].function!.callAsFunction(arguments: [.object(exportSuccess), .object(exportFailure)])
+        return .undefined
+    })
+    append(exportButton, to: toolbar)
 
     let browserLayout = makeElement("div", style: "flex:1;min-height:0;")
     browserLayout["id"] = .string("samra-browser-layout")
