@@ -395,6 +395,15 @@ func renderDiffResults(_ json: String) {
     let result = parseJSON(json)
     let added = result["added"] as? [[String: Any]] ?? []
     let removed = result["removed"] as? [[String: Any]] ?? []
+    let changed = result["changed"] as? [[String: Any]] ?? []
+    let modifiedRows: [(String, [String: Any])] = changed.compactMap { change in
+        guard var asset = change["after"] as? [String: Any] else { return nil }
+        let fields = change["changedFields"] as? [String] ?? []
+        let payloadChanged = change["payloadChanged"] as? Bool ?? false
+        asset["change_summary"] = fields.isEmpty ? "Payload changed" : fields.joined(separator: ", ")
+        if payloadChanged && !fields.isEmpty { asset["change_summary"] = fields.joined(separator: ", ") + ", payload" }
+        return ("Modified", asset)
+    }
     let unchanged = stringValue(result["unchanged"])
     let leftName = stringValue(result["leftFileName"])
     let rightName = stringValue(result["rightFileName"])
@@ -435,6 +444,7 @@ func renderDiffResults(_ json: String) {
     }
     summaryChip("Added", String(added.count), "#16834a")
     summaryChip("Removed", String(removed.count), "#b44747")
+    summaryChip("Modified", String(modifiedRows.count), "#9a6900")
     summaryChip("Unchanged", unchanged, "#555")
     append(summary, to: welcome)
 
@@ -445,7 +455,7 @@ func renderDiffResults(_ json: String) {
     search["type"] = .string("search")
     search["placeholder"] = .string("Search changed renditions")
     let list = makeElement("div", style: "flex:1;min-height:0;overflow:auto;padding:0 12px 14px;")
-    let allRows: [(String, [String: Any])] = added.map { ("Added", $0) } + removed.map { ("Removed", $0) }
+    let allRows: [(String, [String: Any])] = added.map { ("Added", $0) } + modifiedRows + removed.map { ("Removed", $0) }
 
     func renderDiffRows(_ query: String) {
         list["textContent"] = .string("")
@@ -462,16 +472,17 @@ func renderDiffResults(_ json: String) {
             display:flex;align-items:center;gap:10px;padding:10px;margin:4px 0;
             border:1px solid #d7d7d7;border-radius:7px;background:#fafafa;min-width:0;
             """)
-            let tint = kind == "Added" ? "#16834a" : "#b44747"
+            let tint = kind == "Added" ? "#16834a" : (kind == "Removed" ? "#b44747" : "#9a6900")
             append(makeElement("span", text: kind.uppercased(), style: """
             flex:0 0 62px;text-align:center;padding:5px 4px;border-radius:5px;
-            background:\(kind == "Added" ? "#e5f5eb" : "#f8e9e9");
+            background:\(kind == "Added" ? "#e5f5eb" : (kind == "Removed" ? "#f8e9e9" : "#fff3d6"));
             color:\(tint);font-size:9px;font-weight:700;letter-spacing:.04em;
             """), to: row)
             let details = makeElement("div", style: "min-width:0;display:flex;flex-direction:column;gap:3px;")
             append(makeElement("strong", text: name, style: "font-size:12px;overflow-wrap:anywhere;"), to: details)
             append(makeElement("span", text: facet, style: "font-size:10px;color:#77777b;overflow-wrap:anywhere;"), to: details)
             append(makeElement("span", text: "\(dimensions)  ·  \(stringValue(asset["kind"]))", style: "font-size:10px;color:#77777b;"), to: details)
+            if kind == "Modified" { append(makeElement("span", text: stringValue(asset["change_summary"]), style: "font-size:10px;color:#9a6900;overflow-wrap:anywhere;"), to: details) }
             append(details, to: row)
             append(row, to: list)
         }
@@ -497,12 +508,13 @@ func renderDiffResults(_ json: String) {
                 if !normalized.isEmpty && !("\(name) \(facet) \(dimensions) \(kind)".lowercased().contains(normalized)) { continue }
                 visible += 1
                 let row = makeElement("div", style: "display:flex;align-items:center;gap:10px;padding:10px;margin:4px 0;border:1px solid #d7d7d7;border-radius:7px;background:#fafafa;min-width:0;")
-                let tint = kind == "Added" ? "#16834a" : "#b44747"
-                append(makeElement("span", text: kind.uppercased(), style: "flex:0 0 62px;text-align:center;padding:5px 4px;border-radius:5px;background:\(kind == "Added" ? "#e5f5eb" : "#f8e9e9");color:\(tint);font-size:9px;font-weight:700;"), to: row)
+                let tint = kind == "Added" ? "#16834a" : (kind == "Removed" ? "#b44747" : "#9a6900")
+                append(makeElement("span", text: kind.uppercased(), style: "flex:0 0 62px;text-align:center;padding:5px 4px;border-radius:5px;background:\(kind == "Added" ? "#e5f5eb" : (kind == "Removed" ? "#f8e9e9" : "#fff3d6"));color:\(tint);font-size:9px;font-weight:700;"), to: row)
                 let details = makeElement("div", style: "min-width:0;display:flex;flex-direction:column;gap:3px;")
                 append(makeElement("strong", text: name, style: "font-size:12px;overflow-wrap:anywhere;"), to: details)
                 append(makeElement("span", text: facet, style: "font-size:10px;color:#77777b;overflow-wrap:anywhere;"), to: details)
                 append(makeElement("span", text: "\(dimensions)  ·  \(stringValue(asset["kind"]))", style: "font-size:10px;color:#77777b;"), to: details)
+                if kind == "Modified" { append(makeElement("span", text: stringValue(asset["change_summary"]), style: "font-size:10px;color:#9a6900;overflow-wrap:anywhere;"), to: details) }
                 append(details, to: row)
                 append(row, to: listBox.value)
             }
