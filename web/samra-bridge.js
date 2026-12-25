@@ -14,7 +14,7 @@ export function installSamraBridge(parser) {
     throw new Error("The parser returned an unsupported byte buffer.");
   };
   const safeFileName = (value, fallback = "rendition.bin") => {
-    const name = String(value || fallback).replace(/[\\/:*?"<>|\\u0000-\\u001f]/g, "_").trim();
+    const name = String(value || fallback).replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim();
     return name || fallback;
   };
   const triggerDownload = (bytes, mimeType, fileName) => {
@@ -101,7 +101,7 @@ export function installSamraBridge(parser) {
 
         archive = loadedArchive;
         archiveFileName = file.name || "Samra.car";
-        assetsById = new Map(assets.map((asset) => [
+        assetsById = new Map(assets.map((asset) => [asset.id, {
           ...asset,
           entry: asset.legacy_entry_id ? (entriesById.get(asset.legacy_entry_id) || null) : null,
         }]));
@@ -137,7 +137,7 @@ export function installSamraBridge(parser) {
           return { path: payload.relative_path, bytes: payload.bytes };
         });
         const zip = makeZip(files);
-        const baseName = archiveFileName.replace(/\\.car$/i, "") || "Samra";
+        const baseName = archiveFileName.replace(/\.car$/i, "") || "Samra";
         const url = URL.createObjectURL(zip);
         const anchor = document.createElement("a");
         anchor.href = url;
