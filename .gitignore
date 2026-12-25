@@ -5,3 +5,6 @@
 # Node dependencies
 node_modules/
 **/node_modules/
+
+# Rust build output
+/build/rust/target/

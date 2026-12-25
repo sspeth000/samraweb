@@ -7,7 +7,7 @@ let package = Package(
         .executable(name: "SamraWeb", targets: ["SamraWeb"])
     ],
     dependencies: [
-        .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", from: "0.63.0")
+        .package(url: "https://github.com/swiftwasm/JavaScriptKit.git", exact: "0.63.0")
     ],
     targets: [
         .executableTarget(

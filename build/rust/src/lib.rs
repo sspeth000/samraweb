@@ -23,8 +23,8 @@ impl SamraArchive {
     /// Parse a local .car file supplied by the browser's File API.
     #[wasm_bindgen(js_name = fromBytes)]
     pub fn from_bytes(bytes: Box<[u8]>) -> Result<SamraArchive, JsValue> {
-        let archive = ArchiveRuntime::load(bytes.into_vec())
-            .map_err(|error| error.to_js_value())?;
+        let archive =
+            ArchiveRuntime::load(bytes.into_vec()).map_err(|error| error.to_js_value())?;
         Ok(Self { archive })
     }
 
@@ -49,14 +49,18 @@ impl SamraArchive {
 
     #[wasm_bindgen(js_name = getAssetInfo)]
     pub fn get_asset_info(&self, asset_id: &str) -> Result<JsValue, JsValue> {
-        let result = self.archive.get_asset_info(asset_id)
+        let result = self
+            .archive
+            .get_asset_info(asset_id)
             .map_err(|error| error.to_js_value())?;
         to_js(&result)
     }
 
     #[wasm_bindgen(js_name = variantsFor)]
     pub fn variants_for(&self, asset_id: &str) -> Result<JsValue, JsValue> {
-        let result = self.archive.variants_for(asset_id)
+        let result = self
+            .archive
+            .variants_for(asset_id)
             .map_err(|error| error.to_js_value())?;
         to_js(&result)
     }
@@ -67,13 +71,11 @@ impl SamraArchive {
     }
 
     #[wasm_bindgen(js_name = bestVariantForName)]
-    pub fn best_variant_for_name(
-        &self,
-        name: &str,
-        query: JsValue,
-    ) -> Result<JsValue, JsValue> {
+    pub fn best_variant_for_name(&self, name: &str, query: JsValue) -> Result<JsValue, JsValue> {
         let query: VariantQueryInput = from_js_or_default(query)?;
-        let result = self.archive.best_variant_for_name(name, query)
+        let result = self
+            .archive
+            .best_variant_for_name(name, query)
             .map_err(|error| error.to_js_value())?;
         to_js(&result)
     }
@@ -83,7 +85,9 @@ impl SamraArchive {
     #[wasm_bindgen(js_name = getRenditionInfo)]
     pub fn get_rendition_info(&self, target: JsValue) -> Result<JsValue, JsValue> {
         let target: TargetInput = from_js(target)?;
-        let result = self.archive.get_rendition_info(target)
+        let result = self
+            .archive
+            .get_rendition_info(target)
             .map_err(|error| error.to_js_value())?;
         to_js(&result)
     }
@@ -96,7 +100,9 @@ impl SamraArchive {
     #[wasm_bindgen(js_name = getRenditionRaw)]
     pub fn get_rendition_raw(&self, target: JsValue) -> Result<JsValue, JsValue> {
         let target: TargetInput = from_js(target)?;
-        let result = self.archive.get_rendition_raw(target)
+        let result = self
+            .archive
+            .get_rendition_raw(target)
             .map_err(|error| error.to_js_value())?;
         to_js(&result)
     }
@@ -104,46 +110,42 @@ impl SamraArchive {
     #[wasm_bindgen(js_name = sourceBytes)]
     pub fn source_bytes(&self, target: JsValue) -> Result<JsValue, JsValue> {
         let target: TargetInput = from_js(target)?;
-        let result = self.archive.source_bytes(target)
+        let result = self
+            .archive
+            .source_bytes(target)
             .map_err(|error| error.to_js_value())?;
         to_js(&result)
     }
 
     #[wasm_bindgen(js_name = decodeData)]
-    pub fn decode_data(
-        &self,
-        target: JsValue,
-        options: JsValue,
-    ) -> Result<JsValue, JsValue> {
+    pub fn decode_data(&self, target: JsValue, options: JsValue) -> Result<JsValue, JsValue> {
         let target: TargetInput = from_js(target)?;
         let options: DecodeOptionsInput = from_js_or_default(options)?;
-        let result = self.archive.decode_data(target, options)
+        let result = self
+            .archive
+            .decode_data(target, options)
             .map_err(|error| error.to_js_value())?;
         to_js(&result)
     }
 
     #[wasm_bindgen(js_name = rgbaBytes)]
-    pub fn rgba_bytes(
-        &self,
-        target: JsValue,
-        options: JsValue,
-    ) -> Result<JsValue, JsValue> {
+    pub fn rgba_bytes(&self, target: JsValue, options: JsValue) -> Result<JsValue, JsValue> {
         let target: TargetInput = from_js(target)?;
         let options: DecodeOptionsInput = from_js_or_default(options)?;
-        let result = self.archive.rgba_bytes(target, options)
+        let result = self
+            .archive
+            .rgba_bytes(target, options)
             .map_err(|error| error.to_js_value())?;
         to_js(&result)
     }
 
     #[wasm_bindgen(js_name = pngBytes)]
-    pub fn png_bytes(
-        &self,
-        target: JsValue,
-        options: JsValue,
-    ) -> Result<JsValue, JsValue> {
+    pub fn png_bytes(&self, target: JsValue, options: JsValue) -> Result<JsValue, JsValue> {
         let target: TargetInput = from_js(target)?;
         let options: DecodeOptionsInput = from_js_or_default(options)?;
-        let result = self.archive.png_bytes(target, options)
+        let result = self
+            .archive
+            .png_bytes(target, options)
             .map_err(|error| error.to_js_value())?;
         to_js(&result)
     }
@@ -157,7 +159,9 @@ impl SamraArchive {
 
     #[wasm_bindgen(js_name = getExportPayload)]
     pub fn get_export_payload(&self, job_id: &str) -> Result<JsValue, JsValue> {
-        let result = self.archive.get_export_payload(job_id)
+        let result = self
+            .archive
+            .get_export_payload(job_id)
             .map_err(|error| error.to_js_value())?;
         to_js(&result)
     }
@@ -184,14 +188,18 @@ impl SamraArchive {
 
     #[wasm_bindgen(js_name = getDisplayPayload)]
     pub fn get_display_payload(&self, entry_id: &str) -> Result<JsValue, JsValue> {
-        let result = self.archive.get_display_payload(entry_id)
+        let result = self
+            .archive
+            .get_display_payload(entry_id)
             .map_err(|error| error.to_js_value())?;
         to_js(&result)
     }
 
     #[wasm_bindgen(js_name = getDownloadPayload)]
     pub fn get_download_payload(&self, entry_id: &str) -> Result<JsValue, JsValue> {
-        let result = self.archive.get_download_payload(entry_id)
+        let result = self
+            .archive
+            .get_download_payload(entry_id)
             .map_err(|error| error.to_js_value())?;
         to_js(&result)
     }
@@ -202,7 +210,9 @@ impl SamraArchive {
         entry_id: &str,
         max_dimension: Option<u32>,
     ) -> Result<JsValue, JsValue> {
-        let result = self.archive.get_thumbnail_payload(entry_id, max_dimension)
+        let result = self
+            .archive
+            .get_thumbnail_payload(entry_id, max_dimension)
             .map_err(|error| error.to_js_value())?;
         to_js(&result)
     }
@@ -252,11 +262,12 @@ impl SamraArchive {
                     asset_id: Some(right_asset.id.clone()),
                     key_values: None,
                 };
-                let left_payload = self.archive.source_bytes(left_target)
-                    .map_err(|error| error.to_js_value())?;
-                let right_payload = other.archive.source_bytes(right_target)
-                    .map_err(|error| error.to_js_value())?;
-                let payload_changed = left_payload.0 != right_payload.0;
+                let left_payload = self.archive.source_bytes(left_target).ok();
+                let right_payload = other.archive.source_bytes(right_target).ok();
+                let payload_changed = payload_changed(
+                    left_payload.as_ref().map(|payload| payload.0.as_slice()),
+                    right_payload.as_ref().map(|payload| payload.0.as_slice()),
+                );
 
                 if before != after || payload_changed {
                     let changed_fields = changed_field_names(&before, &after);
@@ -274,7 +285,9 @@ impl SamraArchive {
             }
         }
 
-        let removed = right_values.into_iter().enumerate()
+        let removed = right_values
+            .into_iter()
+            .enumerate()
             .filter_map(|(index, asset)| (!right_used[index]).then_some(asset))
             .collect::<Vec<_>>();
 
@@ -295,7 +308,9 @@ fn changed_field_names(before: &Value, after: &Value) -> Vec<String> {
     let after_object = after.as_object();
     if let (Some(before_object), Some(after_object)) = (before_object, after_object) {
         for key in before_object.keys().chain(after_object.keys()) {
-            if names.contains(key) { continue; }
+            if names.contains(key) {
+                continue;
+            }
             if before_object.get(key) != after_object.get(key) {
                 names.push(key.clone());
             }
@@ -303,6 +318,36 @@ fn changed_field_names(before: &Value, after: &Value) -> Vec<String> {
     }
     names.sort();
     names
+}
+
+fn payload_changed(left: Option<&[u8]>, right: Option<&[u8]>) -> bool {
+    match (left, right) {
+        (Some(left), Some(right)) => left != right,
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{changed_field_names, payload_changed};
+    use serde_json::json;
+
+    #[test]
+    fn detects_changed_metadata_fields() {
+        let before = json!({"width": 100, "height": 100});
+        let after = json!({"width": 200, "height": 100});
+
+        assert_eq!(changed_field_names(&before, &after), vec!["width"]);
+    }
+
+    #[test]
+    fn compares_available_payload_bytes() {
+        assert!(payload_changed(Some(b"before"), Some(b"after")));
+        assert!(!payload_changed(Some(b"same"), Some(b"same")));
+        assert!(!payload_changed(None, Some(b"unsupported")));
+        assert!(!payload_changed(Some(b"unsupported"), None));
+        assert!(!payload_changed(None, None));
+    }
 }
 
 #[derive(Serialize)]
@@ -331,11 +376,13 @@ fn to_json<T: Serialize>(value: &T) -> Result<Value, JsValue> {
 }
 
 fn to_js<T: Serialize>(value: &T) -> Result<JsValue, JsValue> {
-    value.serialize(
-        &serde_wasm_bindgen::Serializer::new()
-            .serialize_maps_as_objects(true)
-            .serialize_missing_as_null(true),
-    ).map_err(|error| JsValue::from_str(&format!("Unable to serialize catalog data: {error}")))
+    value
+        .serialize(
+            &serde_wasm_bindgen::Serializer::new()
+                .serialize_maps_as_objects(true)
+                .serialize_missing_as_null(true),
+        )
+        .map_err(|error| JsValue::from_str(&format!("Unable to serialize catalog data: {error}")))
 }
 
 fn from_js<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, JsValue> {

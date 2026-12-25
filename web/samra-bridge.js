@@ -7,6 +7,16 @@ export function installSamraBridge(parser) {
   let currentPreviewExports = null;
   let thumbnailCache = new Map();
   let archiveFileName = "Samra.car";
+  let previewRequestSequence = 0;
+  let openRequestSequence = 0;
+  let currentPreviewAssetId = null;
+
+  const clearPreview = () => {
+    if (currentPreviewURL?.startsWith("blob:")) URL.revokeObjectURL(currentPreviewURL);
+    currentPreviewURL = null;
+    currentPreviewExports = null;
+    currentPreviewAssetId = null;
+  };
 
   const asBytes = (value) => {
     if (value instanceof Uint8Array) return value;
@@ -99,17 +109,21 @@ export function installSamraBridge(parser) {
 
   globalThis.SamraBrowser = {
     async openFile(file, onSuccess, onError) {
+      const requestId = ++openRequestSequence;
+      previewRequestSequence++;
       try {
         if (!file) throw new Error("No .car file was selected.");
         if (!parser?.SamraArchive?.fromBytes) {
           throw new Error("The Rust asset-catalog parser is not available.");
         }
 
+        clearPreview();
         for (const cached of thumbnailCache.values()) {
           if (cached?.url?.startsWith("blob:")) URL.revokeObjectURL(cached.url);
         }
         thumbnailCache.clear();
         const bytes = new Uint8Array(await file.arrayBuffer());
+        if (requestId !== openRequestSequence) return;
         const loadedArchive = parser.SamraArchive.fromBytes(bytes);
         const documentInfo = loadedArchive.documentInfo();
         const assets = loadedArchive.listAssets();
@@ -277,9 +291,11 @@ export function installSamraBridge(parser) {
         const asset = assetsById.get(assetId);
         if (!asset) throw new Error("The selected rendition could not be found.");
 
-        if (currentPreviewURL?.startsWith("blob:")) URL.revokeObjectURL(currentPreviewURL);
-        currentPreviewURL = null;
-        currentPreviewExports = null;
+        const requestId = ++previewRequestSequence;
+        currentPreviewAssetId = assetId;
+        clearPreview();
+        currentPreviewAssetId = assetId;
+        let localPreviewURL = null;
         const rendition = archive.getRenditionInfo({ assetId });
         let preview = { kind: "none", message: "No preview is available for this rendition." };
 
@@ -287,12 +303,13 @@ export function installSamraBridge(parser) {
           const payload = archive.getDisplayPayload(asset.legacy_entry_id);
 
           if (payload.preview_strategy === "img-binary" || payload.preview_strategy === "document") {
-            currentPreviewURL = URL.createObjectURL(
+            localPreviewURL = URL.createObjectURL(
               new Blob([payload.bytes], { type: payload.mime_type || "application/octet-stream" }),
             );
+            currentPreviewURL = localPreviewURL;
             preview = {
               kind: payload.preview_strategy === "document" ? "document" : "image",
-              url: currentPreviewURL,
+              url: localPreviewURL,
               mimeType: payload.mime_type,
             };
           } else if (payload.preview_strategy === "canvas-rgba") {
@@ -306,8 +323,9 @@ export function installSamraBridge(parser) {
               0,
               0,
             );
-            currentPreviewURL = canvas.toDataURL("image/png");
-            preview = { kind: "image", url: currentPreviewURL, mimeType: "image/png" };
+            localPreviewURL = canvas.toDataURL("image/png");
+            currentPreviewURL = localPreviewURL;
+            preview = { kind: "image", url: localPreviewURL, mimeType: "image/png" };
           } else if (payload.preview_strategy === "color-swatch") {
             preview = { kind: "color", cssColor: payload.css_color, colorSpace: payload.color_space };
           } else if (payload.preview_strategy === "download-only") {
@@ -315,11 +333,15 @@ export function installSamraBridge(parser) {
           }
         }
 
-        if (preview.kind === "image" && currentPreviewURL) {
+        if (preview.kind === "image" && localPreviewURL) {
           try {
-            const source = await fetch(currentPreviewURL);
+            const source = await fetch(localPreviewURL);
             if (!source.ok) throw new Error("Preview image could not be read.");
             const sourceBlob = await source.blob();
+            if (requestId !== previewRequestSequence || assetId !== currentPreviewAssetId) {
+              if (localPreviewURL?.startsWith("blob:")) URL.revokeObjectURL(localPreviewURL);
+              return;
+            }
             const image = new Image();
             const temporaryURL = URL.createObjectURL(sourceBlob);
             image.src = temporaryURL;
@@ -337,12 +359,20 @@ export function installSamraBridge(parser) {
               encode("image/png"),
               encode("image/jpeg", 0.96),
             ]);
+            if (requestId !== previewRequestSequence || assetId !== currentPreviewAssetId) {
+              if (localPreviewURL?.startsWith("blob:")) URL.revokeObjectURL(localPreviewURL);
+              return;
+            }
             currentPreviewExports = { png, jpeg };
           } catch (exportError) {
             console.warn("Samra image export preparation failed:", exportError);
           }
         }
 
+        if (requestId !== previewRequestSequence || assetId !== currentPreviewAssetId) {
+          if (localPreviewURL?.startsWith("blob:")) URL.revokeObjectURL(localPreviewURL);
+          return;
+        }
         report(onSuccess, { asset, rendition, preview });
       } catch (error) {
         fail(onError, error);
