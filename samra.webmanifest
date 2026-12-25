@@ -11,7 +11,7 @@
   "theme_color": "#ededed",
   "icons": [
     {
-      "src": "./web/assets/samra-app-icon.png",
+      "src": "./web/assets/samra-app-icon.png?v=original-20261225",
       "type": "image/png",
       "purpose": "any"
     }
