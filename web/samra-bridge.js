@@ -117,6 +117,32 @@ export function installSamraBridge(parser) {
       }
     },
 
+    async compareFiles(leftFile, rightFile, onSuccess, onError) {
+      try {
+        if (!leftFile || !rightFile) throw new Error("Choose both asset catalogs before starting the comparison.");
+        if (!parser?.SamraArchive?.fromBytes) throw new Error("The Rust asset-catalog parser is not available.");
+
+        const [leftBytes, rightBytes] = await Promise.all([
+          leftFile.arrayBuffer(),
+          rightFile.arrayBuffer(),
+        ]);
+        const leftArchive = parser.SamraArchive.fromBytes(new Uint8Array(leftBytes));
+        const rightArchive = parser.SamraArchive.fromBytes(new Uint8Array(rightBytes));
+        if (typeof leftArchive.diffAgainst !== "function") {
+          throw new Error("This parser build does not include catalog comparison. Reload Samra to update it.");
+        }
+
+        const diff = leftArchive.diffAgainst(rightArchive);
+        report(onSuccess, {
+          leftFileName: leftFile.name || "Left catalog",
+          rightFileName: rightFile.name || "Right catalog",
+          ...diff,
+        });
+      } catch (error) {
+        fail(onError, error);
+      }
+    },
+
     downloadEntry(entryId, onSuccess, onError) {
       try {
         if (!archive) throw new Error("Open an asset catalog first.");
