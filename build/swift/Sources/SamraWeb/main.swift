@@ -71,10 +71,13 @@ body { position:fixed !important; inset:0; width:100%; height:100%; margin:0; ov
 .samra-type-row:hover { background:#dedede !important; }
 #samra-asset-list { box-sizing:border-box; display:grid !important; width:100%; height:100%; overflow:auto; min-width:0; min-height:0; overscroll-behavior:contain; grid-template-columns:repeat(auto-fill,minmax(116px,1fr)); grid-auto-rows:115px; align-content:start; gap:12px; padding:16px !important; }
 #samra-preview-pane { box-sizing:border-box; display:block; overflow:auto; min-width:0; min-height:0; overscroll-behavior:contain; border-left:1px solid #c8c8c8; background:#ececec; }
-.samra-asset-row { box-sizing:border-box; display:flex !important; min-width:0; min-height:115px; height:115px !important; align-items:center !important; justify-content:center; border:1px solid #bdbdbd !important; border-radius:9px !important; background:#f4f4f4; box-shadow:0 1px 2px rgba(0,0,0,.05); padding:10px !important; }
+.samra-asset-row { box-sizing:border-box; display:flex !important; min-width:0; min-height:115px; height:115px !important; align-items:center !important; justify-content:center; overflow:hidden; border:1px solid #bdbdbd !important; border-radius:9px !important; background:#f4f4f4; box-shadow:0 1px 2px rgba(0,0,0,.05); padding:7px !important; }
 .samra-asset-row:hover { background:#e5efff !important; border-color:#9bbce8 !important; }
-.samra-asset-thumbnail { display:flex;align-items:center;justify-content:center;flex:0 0 54px;width:54px;height:54px;margin:0 0 5px;overflow:hidden;border:1px solid rgba(0,0,0,.09);border-radius:6px;background:rgba(255,255,255,.72);color:#8b8b90;font-size:25px; }
+.samra-asset-thumbnail { display:flex;align-items:center;justify-content:center;flex:0 0 42px;width:42px;height:42px;min-height:0;margin:0 0 3px;overflow:hidden;border:1px solid rgba(0,0,0,.09);border-radius:6px;background:rgba(255,255,255,.72);color:#8b8b90;font-size:21px; }
 .samra-asset-thumbnail img { display:block;width:100%;height:100%;object-fit:contain; }
+.samra-asset-name { display:-webkit-box;width:100%;min-width:0;max-height:24px;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:11px;line-height:12px;font-weight:600;overflow-wrap:anywhere; }
+.samra-asset-facet { display:block;width:100%;min-width:0;max-height:12px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#77777b;font-size:9px;line-height:12px; }
+.samra-asset-meta { display:block;width:100%;min-width:0;max-height:11px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#77777b;font-size:9px;line-height:11px; }
 #samra-browser-toolbar { min-height:56px; border-bottom:1px solid #c8c8c8; background:linear-gradient(#f5f5f5,#e8e8e8); }
 #samra-browser-search { width:min(360px,34vw); height:28px; border:1px solid #c6c6c6; border-radius:7px; background:rgba(255,255,255,.88); box-shadow:inset 0 1px 2px rgba(0,0,0,.06); }
 @media (min-width:621px) and (max-width:900px) {
@@ -880,10 +883,16 @@ func renderArchive(_ json: String) {
                 .string(assetId), .object(thumbnailSuccess), .object(thumbnailFailure)
             ])
 
-            append(makeElement("span", text: name, style: "width:100%;font-size:12px;font-weight:600;overflow-wrap:anywhere;"), to: row)
-            append(makeElement("span", text: facet, style: "width:100%;margin-top:3px;color:#77777b;font-size:10px;overflow-wrap:anywhere;"), to: row)
+            let nameLabel = makeElement("span", text: name, style: "")
+            nameLabel.setAttribute!("class", "samra-asset-name")
+            append(nameLabel, to: row)
+            let facetLabel = makeElement("span", text: facet, style: "")
+            facetLabel.setAttribute!("class", "samra-asset-facet")
+            append(facetLabel, to: row)
             let dimensions = "\(stringValue(asset["width"])) × \(stringValue(asset["height"]))  ·  \(stringValue(asset["kind"]))"
-            append(makeElement("span", text: dimensions, style: "margin-top:4px;color:#77777b;font-size:10px;"), to: row)
+            let metaLabel = makeElement("span", text: dimensions, style: "")
+            metaLabel.setAttribute!("class", "samra-asset-meta")
+            append(metaLabel, to: row)
             let assetBox = MainThreadBox(asset)
             let searchInputBox = MainThreadBox(searchInput)
             row["onclick"] = .object(JSClosure { _ -> JSValue in
