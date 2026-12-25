@@ -52,16 +52,18 @@ func parseJSON(_ text: String) -> [String: Any] {
 }
 
 let pageStyle = """
-margin:0;width:100%;height:100%;min-height:100vh;min-height:100dvh;
+position:fixed;inset:0;margin:0;width:100%;height:100%;min-height:0;
 overflow:hidden;background:#777;color:#1d1d1f;box-sizing:border-box;
+overscroll-behavior:none;
 font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;
 font-size:13px;display:grid;place-items:center;
 """
 body["style"].object!["cssText"] = .string(pageStyle)
 
 let responsiveStyle = makeElement("style", text: """
-html, body { width:100%; height:100%; margin:0; overflow:hidden !important; overscroll-behavior:none; }
-#samra-window { width:min(1180px,calc(100vw - 16px)); height:min(780px,calc(100dvh - 16px)); max-width:calc(100vw - 16px); max-height:calc(100dvh - 16px); min-height:0; overflow:hidden; box-sizing:border-box; }
+html { width:100%; height:100%; margin:0; overflow:hidden !important; overscroll-behavior:none; }
+body { position:fixed !important; inset:0; width:100%; height:100%; margin:0; overflow:hidden !important; overscroll-behavior:none; }
+#samra-window { width:min(960px,calc(100vw - 24px)); height:min(640px,calc(100dvh - 24px)); max-width:calc(100vw - 24px); max-height:calc(100dvh - 24px); min-height:0; overflow:hidden; box-sizing:border-box; }
 #samra-browser-layout { display:grid; grid-template-columns:190px minmax(0,1fr); grid-template-rows:minmax(0,1fr); flex:1 1 auto; width:100%; min-width:0; min-height:0; overflow:hidden; }
 #samra-browser-layout.samra-has-inspector { grid-template-columns:190px minmax(280px,1.08fr) minmax(300px,.92fr); }
 #samra-type-sidebar { min-width:0; min-height:0; overflow:auto; border-right:1px solid #c8c8c8; background:#e7e7e7; }
