@@ -59,7 +59,7 @@ font-size:13px;display:grid;place-items:center;
 body["style"].object!["cssText"] = .string(pageStyle)
 
 let responsiveStyle = makeElement("style", text: """
-#samra-window { width:min(1120px,calc(100vw - 24px)); height:min(760px,calc(100vh - 24px)); min-height:500px; }
+#samra-window { width:min(920px,calc(100vw - 32px)); height:min(640px,calc(100vh - 32px)); min-height:0; }
 #samra-browser-layout { display:grid; grid-template-columns:minmax(190px,.78fr) minmax(0,1.22fr); flex:1; min-height:0; }
 #samra-asset-list { overflow:auto; min-height:0; }
 #samra-preview-pane { overflow:auto; min-width:0; }
