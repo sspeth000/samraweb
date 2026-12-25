@@ -3,10 +3,12 @@ name: Build and deploy Samra WASM
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'web/wasm/**'
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -81,15 +83,13 @@ jobs:
 
           swift package --swift-sdk swift-6.4.4-RELEASE_wasm js -c release
 
-      - name: Assemble GitHub Pages site
+      - name: Assemble WASM files for the repository and Pages
         run: |
-          mkdir -p _site/web/wasm _site/web/assets
-          cp index.html _site/index.html
-          cp web/assets/samra-app-icon.png _site/web/assets/samra-app-icon.png
+          set -euo pipefail
           PACKAGE_DIR="web/.build/plugins/PackageToJS/outputs/Package"
+          mkdir -p "$PACKAGE_DIR"
 
-          # Install the WASI shim declared by PackageToJS, then bundle it into
-          # browser-native ES modules. Browsers cannot resolve bare npm imports.
+          # Bundle the WASI shim so browsers can load the runtime without bare npm imports.
           npm install --prefix "$PACKAGE_DIR" --omit=dev --no-audit --no-fund
           npx --yes esbuild@0.25.0 "$PACKAGE_DIR/index.js" \
             --bundle \
@@ -97,7 +97,28 @@ jobs:
             --platform=browser \
             --outfile="$PACKAGE_DIR/index.bundle.js"
 
-          cp -R "$PACKAGE_DIR/." _site/web/wasm/
+          # Keep the generated WASM and its browser runtime beside the Swift sources.
+          mkdir -p web/wasm
+          rsync -a --delete --exclude=node_modules/ "$PACKAGE_DIR/" web/wasm/
+
+          # Deploy exactly the same visible repository output to GitHub Pages.
+          mkdir -p _site/web/assets
+          cp index.html _site/index.html
+          cp web/assets/samra-app-icon.png _site/web/assets/samra-app-icon.png
+          cp -R web/wasm _site/web/
+
+      - name: Commit generated WASM files to main
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/wasm
+          if git diff --cached --quiet; then
+            echo "Generated WASM files are already up to date."
+          else
+            git commit -m "Build and publish Samra WebAssembly files"
+            git push
+          fi
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
