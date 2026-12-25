@@ -373,8 +373,8 @@ func renderArchive(_ json: String) {
         let count = stringValue(result["fileCount"])
         let skipped = stringValue(result["skippedCount"])
         return runOnBrowserThread {
-            exportButtonBox.value["textContent"] = .string("Exported \\(count) files")
-            exportButtonBox.value.setAttribute!("title", "\\(skipped) unsupported items skipped")
+            exportButtonBox.value["textContent"] = .string("Exported \(count) files")
+            exportButtonBox.value.setAttribute!("title", "\(skipped) unsupported items skipped")
             return .undefined
         }
     }
