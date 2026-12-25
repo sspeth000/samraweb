@@ -52,33 +52,39 @@ func parseJSON(_ text: String) -> [String: Any] {
 }
 
 let pageStyle = """
-margin:0;min-height:100vh;background:#777;color:#1d1d1f;
+margin:0;width:100%;height:100%;min-height:100vh;min-height:100dvh;
+overflow:hidden;background:#777;color:#1d1d1f;box-sizing:border-box;
 font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;
 font-size:13px;display:grid;place-items:center;
 """
 body["style"].object!["cssText"] = .string(pageStyle)
 
 let responsiveStyle = makeElement("style", text: """
-#samra-window { width:min(1180px,calc(100vw - 40px)); height:min(780px,calc(100vh - 40px)); min-height:0; }
-#samra-browser-layout { display:grid; grid-template-columns:190px minmax(0,1fr); flex:1; min-height:0; }
+html, body { width:100%; height:100%; margin:0; overflow:hidden !important; overscroll-behavior:none; }
+#samra-window { width:min(1180px,100vw); height:min(780px,100dvh); max-width:100vw; max-height:100dvh; min-height:0; overflow:hidden; box-sizing:border-box; }
+#samra-browser-layout { display:grid; grid-template-columns:190px minmax(0,1fr); flex:1; min-width:0; min-height:0; overflow:hidden; }
 #samra-browser-layout.samra-has-inspector { grid-template-columns:190px minmax(320px,1fr) minmax(330px,.78fr); }
 #samra-type-sidebar { min-width:0; min-height:0; overflow:auto; border-right:1px solid #c8c8c8; background:#e7e7e7; }
 .samra-type-row { min-height:30px; }
 .samra-type-row:hover { background:#dedede !important; }
-#samra-asset-list { overflow:auto; min-height:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(128px,1fr)); grid-auto-rows:115px; align-content:start; gap:14px; padding:18px !important; }
-#samra-preview-pane { overflow:auto; min-width:0; border-left:1px solid #c8c8c8; background:#ececec; }
+#samra-asset-list { overflow:auto; min-width:0; min-height:0; overscroll-behavior:contain; display:grid; grid-template-columns:repeat(auto-fill,minmax(128px,1fr)); grid-auto-rows:115px; align-content:start; gap:14px; padding:18px !important; }
+#samra-preview-pane { overflow:auto; min-width:0; min-height:0; overscroll-behavior:contain; border-left:1px solid #c8c8c8; background:#ececec; }
 .samra-asset-row { min-height:115px; align-items:center !important; justify-content:center; border:1px solid #bdbdbd !important; border-radius:9px !important; background:#f4f4f4; box-shadow:0 1px 2px rgba(0,0,0,.05); padding:10px !important; }
 .samra-asset-row:hover { background:#e5efff !important; border-color:#9bbce8 !important; }
+.samra-asset-thumbnail { display:flex;align-items:center;justify-content:center;flex:0 0 54px;width:54px;height:54px;margin:0 0 5px;overflow:hidden;border:1px solid rgba(0,0,0,.09);border-radius:6px;background:rgba(255,255,255,.72);color:#8b8b90;font-size:25px; }
+.samra-asset-thumbnail img { display:block;width:100%;height:100%;object-fit:contain; }
 #samra-browser-toolbar { min-height:56px; border-bottom:1px solid #c8c8c8; background:linear-gradient(#f5f5f5,#e8e8e8); }
 #samra-browser-search { width:min(360px,34vw); height:28px; border:1px solid #c6c6c6; border-radius:7px; background:rgba(255,255,255,.88); box-shadow:inset 0 1px 2px rgba(0,0,0,.06); }
 @media(max-width:760px) {
-  #samra-window { width:calc(100vw - 12px) !important; height:calc(100vh - 12px) !important; min-height:0 !important; grid-template-columns:1fr !important; }
+  #samra-window { width:100vw !important; height:100dvh !important; max-width:100vw !important; max-height:100dvh !important; min-height:0 !important; grid-template-columns:1fr !important; border-radius:0 !important; }
   #samra-sidebar { display:none !important; }
   #samra-type-sidebar { display:none !important; }
   #samra-browser-layout, #samra-browser-layout.samra-has-inspector { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; }
-  #samra-preview-pane { max-height:45vh; border-left:0; border-top:1px solid #c8c8c8; }
+  #samra-preview-pane { max-height:45dvh; overflow:auto; border-left:0; border-top:1px solid #c8c8c8; }
   #samra-browser-search { width:min(42vw,240px); }
   #samra-asset-list { grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:9px; padding:12px !important; }
+  #samra-browser-toolbar { flex-wrap:wrap; }
+  #samra-browser-search { max-width:42vw; }
 }
 """)
 append(responsiveStyle, to: document["head"].object!)
@@ -831,6 +837,40 @@ func renderArchive(_ json: String) {
             """)
             row.setAttribute!("type", "button")
             row.setAttribute!("class", "samra-asset-row")
+
+            let thumbnail = makeElement("div", text: "▧", style: "")
+            thumbnail.setAttribute!("class", "samra-asset-thumbnail")
+            if stringValue(asset["kind"]) == "color" {
+                thumbnail["style"].object!["backgroundColor"] = .string("#d8d8dc")
+            }
+            append(thumbnail, to: row)
+
+            let thumbnailBox = MainThreadBox(thumbnail)
+            let thumbnailSuccess = JSClosure { arguments -> JSValue in
+                let data = parseJSON(arguments.first?.string ?? "{}")
+                return runOnBrowserThread {
+                    switch stringValue(data["kind"]) {
+                    case "image":
+                        let image = makeElement("img", style: "")
+                        image["src"] = .string(stringValue(data["url"]))
+                        image["alt"] = .string(name)
+                        thumbnailBox.value["textContent"] = .string("")
+                        append(image, to: thumbnailBox.value)
+                    case "color":
+                        thumbnailBox.value["textContent"] = .string("")
+                        thumbnailBox.value["style"].object!["backgroundColor"] = .string(stringValue(data["cssColor"]))
+                    default:
+                        break
+                    }
+                    return .undefined
+                }
+            }
+            let thumbnailFailure = JSClosure { _ -> JSValue in .undefined }
+            let thumbnailBridge = JSObject.global["SamraBrowser"].object!
+            _ = thumbnailBridge["thumbnail"].function!.callAsFunction(arguments: [
+                .string(assetId), .object(thumbnailSuccess), .object(thumbnailFailure)
+            ])
+
             append(makeElement("span", text: name, style: "width:100%;font-size:12px;font-weight:600;overflow-wrap:anywhere;"), to: row)
             append(makeElement("span", text: facet, style: "width:100%;margin-top:3px;color:#77777b;font-size:10px;overflow-wrap:anywhere;"), to: row)
             let dimensions = "\(stringValue(asset["width"])) × \(stringValue(asset["height"]))  ·  \(stringValue(asset["kind"]))"
