@@ -286,6 +286,7 @@ func showPreview(_ response: [String: Any], in pane: JSObject) {
         let success = JSClosure { _ -> JSValue in
             return runOnBrowserThread {
                 buttonBox.value["textContent"] = .string("Done")
+                buttonBox.value["disabled"] = .boolean(false)
                 return .undefined
             }
         }
@@ -293,6 +294,7 @@ func showPreview(_ response: [String: Any], in pane: JSObject) {
             let message = arguments.first?.string ?? "The action failed."
             return runOnBrowserThread {
                 buttonBox.value["textContent"] = .string("Unavailable")
+                buttonBox.value["disabled"] = .boolean(false)
                 buttonBox.value.setAttribute!("title", message)
                 return .undefined
             }
