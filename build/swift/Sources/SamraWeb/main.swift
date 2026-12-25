@@ -1,7 +1,7 @@
 import Foundation
 import JavaScriptKit
 
-private final class MainThreadBox<T>: @unchecked Sendable {
+final class MainThreadBox<T>: @unchecked Sendable {
     let value: T
     init(_ value: T) { self.value = value }
 }
@@ -298,10 +298,10 @@ func renderArchive(_ json: String) {
     background:#f7f7f7;color:#222;font-size:12px;cursor:pointer;
     """)
     reopen.setAttribute!("type", "button")
-    reopen["onclick"] = .object(JSClosure { _ in
+    reopen["onclick"] = .object(JSClosure { _ -> JSValue in
         MainActor.assumeIsolated {
-            _ = fileInputBox.value.click()
-            return JSValue.undefined
+            _ = fileInputBox.value["click"]!()
+            return .undefined
         }
     })
     append(titleGroup, to: toolbar)
@@ -346,7 +346,7 @@ func renderArchive(_ json: String) {
         selectedAssetId = assetId
         let bridge = JSObject.global["SamraBrowser"].object!
         let previewPaneBox = MainThreadBox(previewPane)
-        let success = JSClosure { arguments in
+        let success = JSClosure { arguments -> JSValue in
             let json = arguments.first?.string ?? "{}"
             return MainActor.assumeIsolated {
                 showPreview(parseJSON(json), in: previewPaneBox.value)
@@ -360,7 +360,7 @@ func renderArchive(_ json: String) {
                 return JSValue.undefined
             }
         }
-        _ = bridge.preview(assetId, .object(success), .object(failure))
+        _ = bridge["preview"]!(assetId, .object(success), .object(failure))
     }
 
     func renderRows(_ query: String) {
@@ -451,7 +451,7 @@ fileInput["onchange"] = .object(JSClosure { _ in
                 return JSValue.undefined
             }
         }
-        _ = bridge.openFile(selectedFile, .object(success), .object(failure))
+        _ = bridge["openFile"]!(selectedFile, .object(success), .object(failure))
         return JSValue.undefined
     }
 })
