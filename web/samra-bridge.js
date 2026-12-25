@@ -177,6 +177,61 @@ export function installSamraBridge(parser) {
       } catch (error) { fail(onError, error); }
     },
 
+    async copyName(name, onSuccess, onError) {
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error("Clipboard text access is unavailable in this browser context.");
+        await navigator.clipboard.writeText(String(name || ""));
+        report(onSuccess, { copied: "name" });
+      } catch (error) { fail(onError, error); }
+    },
+
+    async copyPreviewImage(onSuccess, onError) {
+      try {
+        if (!currentPreviewURL) throw new Error("Select an image rendition first.");
+        if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+          throw new Error("Image clipboard access is not supported by this browser.");
+        }
+        const source = await fetch(currentPreviewURL);
+        if (!source.ok) throw new Error("The selected preview could not be read.");
+        const sourceBlob = await source.blob();
+        const image = new Image();
+        image.src = URL.createObjectURL(sourceBlob);
+        try { await image.decode(); } finally { /* the canvas receives decoded pixels below */ }
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("The browser could not prepare the image for copying.");
+        context.drawImage(image, 0, 0);
+        const png = await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("PNG encoding failed.")), "image/png"));
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+        report(onSuccess, { copied: "image" });
+      } catch (error) { fail(onError, error); }
+    },
+
+    async savePreviewAs(format, fileName, onSuccess, onError) {
+      try {
+        if (!currentPreviewURL) throw new Error("Select an image rendition first.");
+        const mime = String(format).toLowerCase() === "jpeg" ? "image/jpeg" : "image/png";
+        const source = await fetch(currentPreviewURL);
+        if (!source.ok) throw new Error("The selected preview could not be read.");
+        const sourceBlob = await source.blob();
+        const image = new Image();
+        const temporaryURL = URL.createObjectURL(sourceBlob);
+        image.src = temporaryURL;
+        try { await image.decode(); } finally { URL.revokeObjectURL(temporaryURL); }
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("The browser could not prepare the image for export.");
+        context.drawImage(image, 0, 0);
+        const encoded = await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Image encoding failed.")), mime, 0.96));
+        triggerDownload(new Uint8Array(await encoded.arrayBuffer()), mime, fileName || ("rendition." + (mime === "image/jpeg" ? "jpg" : "png")));
+        report(onSuccess, { format: mime, fileName });
+      } catch (error) { fail(onError, error); }
+    },
+
     preview(assetId, onSuccess, onError) {
       try {
         if (!archive) throw new Error("Open an asset catalog first.");
