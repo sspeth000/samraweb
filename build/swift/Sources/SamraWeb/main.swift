@@ -59,26 +59,34 @@ font-size:13px;display:grid;place-items:center;
 body["style"].object!["cssText"] = .string(pageStyle)
 
 let responsiveStyle = makeElement("style", text: """
-#samra-window { width:min(920px,calc(100vw - 32px)); height:min(640px,calc(100vh - 32px)); min-height:0; }
-#samra-browser-layout { display:grid; grid-template-columns:170px minmax(210px,.82fr) minmax(0,1.18fr); flex:1; min-height:0; }
-#samra-type-sidebar { min-width:0; min-height:0; overflow:auto; border-right:1px solid #d0d0d0; background:#e8e8e8; }
+#samra-window { width:min(1180px,calc(100vw - 40px)); height:min(780px,calc(100vh - 40px)); min-height:0; }
+#samra-browser-layout { display:grid; grid-template-columns:190px minmax(0,1fr); flex:1; min-height:0; }
+#samra-browser-layout.samra-has-inspector { grid-template-columns:190px minmax(320px,1fr) minmax(330px,.78fr); }
+#samra-type-sidebar { min-width:0; min-height:0; overflow:auto; border-right:1px solid #c8c8c8; background:#e7e7e7; }
+.samra-type-row { min-height:30px; }
 .samra-type-row:hover { background:#dedede !important; }
-#samra-asset-list { overflow:auto; min-height:0; }
-#samra-preview-pane { overflow:auto; min-width:0; }
-.samra-asset-row:hover { background:#e5efff !important; }
-@media(max-width:720px) {
+#samra-asset-list { overflow:auto; min-height:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(128px,1fr)); grid-auto-rows:115px; align-content:start; gap:14px; padding:18px !important; }
+#samra-preview-pane { overflow:auto; min-width:0; border-left:1px solid #c8c8c8; background:#ececec; }
+.samra-asset-row { min-height:115px; align-items:center !important; justify-content:center; border:1px solid #bdbdbd !important; border-radius:9px !important; background:#f4f4f4; box-shadow:0 1px 2px rgba(0,0,0,.05); padding:10px !important; }
+.samra-asset-row:hover { background:#e5efff !important; border-color:#9bbce8 !important; }
+#samra-browser-toolbar { min-height:56px; border-bottom:1px solid #c8c8c8; background:linear-gradient(#f5f5f5,#e8e8e8); }
+#samra-browser-search { width:min(360px,34vw); height:28px; border:1px solid #c6c6c6; border-radius:7px; background:rgba(255,255,255,.88); box-shadow:inset 0 1px 2px rgba(0,0,0,.06); }
+@media(max-width:760px) {
   #samra-window { width:calc(100vw - 12px) !important; height:calc(100vh - 12px) !important; min-height:0 !important; grid-template-columns:1fr !important; }
   #samra-sidebar { display:none !important; }
   #samra-type-sidebar { display:none !important; }
-  #samra-browser-layout { grid-template-columns:1fr; grid-template-rows:minmax(150px,36%) minmax(0,1fr); }
+  #samra-browser-layout, #samra-browser-layout.samra-has-inspector { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; }
+  #samra-preview-pane { max-height:45vh; border-left:0; border-top:1px solid #c8c8c8; }
+  #samra-browser-search { width:min(42vw,240px); }
+  #samra-asset-list { grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:9px; padding:12px !important; }
 }
 """)
 append(responsiveStyle, to: document["head"].object!)
 
 let window = makeElement("main", style: """
-display:grid;grid-template-columns:220px minmax(0,1fr);
+display:grid;grid-template-columns:190px minmax(0,1fr);
 overflow:hidden;background:#ececec;box-shadow:0 18px 60px rgba(0,0,0,.28);
-border:1px solid #c8c8c8;border-radius:10px;
+border:1px solid #bdbdbd;border-radius:10px;
 """)
 window["id"] = .string("samra-window")
 window.setAttribute!("aria-label", "Samra")
@@ -636,7 +644,7 @@ func renderArchive(_ json: String) {
     preference["style"].object!["display"] = .string("none")
 
     let toolbar = makeElement("header", style: """
-    flex:0 0 auto;min-height:54px;box-sizing:border-box;padding:10px 16px;
+    flex:0 0 auto;min-height:56px;box-sizing:border-box;padding:10px 16px;
     display:flex;align-items:center;justify-content:space-between;gap:12px;
     border-bottom:1px solid #d0d0d0;background:#e9e9e9;
     """)
@@ -701,14 +709,15 @@ func renderArchive(_ json: String) {
     border-right:1px solid #d0d0d0;background:#f1f1f1;
     """)
     let searchInput = makeElement("input", style: """
-    box-sizing:border-box;width:calc(100% - 20px);margin:10px;padding:8px 10px;
-    border:1px solid #c9c9c9;border-radius:6px;background:white;font-size:12px;outline:none;
+    box-sizing:border-box;width:min(360px,34vw);height:28px;margin:0 auto;padding:5px 10px;
+    border:1px solid #c6c6c6;border-radius:7px;background:rgba(255,255,255,.9);
+    font-size:12px;outline:none;box-shadow:inset 0 1px 2px rgba(0,0,0,.06);
     """)
+    searchInput["id"] = .string("samra-browser-search")
     searchInput["type"] = .string("search")
     searchInput["placeholder"] = .string("Filter renditions")
     let assetList = makeElement("div", style: "flex:1;min-height:0;overflow:auto;padding:0 6px 8px;")
     assetList["id"] = .string("samra-asset-list")
-    append(searchInput, to: listPane)
     append(assetList, to: listPane)
 
     let previewPane = makeElement("section", style: """
@@ -721,6 +730,8 @@ func renderArchive(_ json: String) {
     append(typePane, to: browserLayout)
     append(listPane, to: browserLayout)
     append(previewPane, to: browserLayout)
+    toolbar["id"] = .string("samra-browser-toolbar")
+    append(searchInput, to: toolbar)
     append(toolbar, to: welcome)
     append(browserLayout, to: welcome)
     append(fileInput, to: welcome)
@@ -748,6 +759,7 @@ func renderArchive(_ json: String) {
     func selectAsset(_ asset: [String: Any]) {
         guard let assetId = asset["id"] as? String else { return }
         selectedAssetId = assetId
+        browserLayout.setAttribute!("class", "samra-has-inspector")
         let bridge = JSObject.global["SamraBrowser"].object!
         let previewPaneBox = MainThreadBox(previewPane)
         let success = JSClosure { arguments -> JSValue in
@@ -808,9 +820,11 @@ func renderArchive(_ json: String) {
             let assetId = stringValue(asset["id"])
             let selected = selectedAssetId == assetId
             let row = makeElement("button", style: """
-            box-sizing:border-box;display:flex;flex-direction:column;align-items:flex-start;
-            width:100%;padding:9px 10px;margin:2px 0;border:0;border-radius:6px;
-            background:\(selected ? "#dceaff" : "transparent");color:#222;text-align:left;cursor:pointer;
+            box-sizing:border-box;display:flex;flex-direction:column;align-items:center;
+            justify-content:center;width:100%;height:100%;padding:10px;margin:0;
+            border:1px solid \(selected ? "#6e9edb" : "#bdbdbd");border-radius:9px;
+            background:\(selected ? "#dceaff" : "#f4f4f4");color:#222;text-align:center;
+            cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.05);
             """)
             row.setAttribute!("type", "button")
             row.setAttribute!("class", "samra-asset-row")
