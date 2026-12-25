@@ -14,6 +14,9 @@ let package = Package(
             name: "SamraWeb",
             dependencies: [
                 .product(name: "JavaScriptKit", package: "JavaScriptKit")
+            ],
+            swiftSettings: [
+                .unsafeFlags(["-swift-version", "5"])
             ]
         )
     ]
