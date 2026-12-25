@@ -153,6 +153,7 @@ jobs:
           mkdir -p _site/web/assets
           cp index.html _site/index.html
           cp web/assets/samra-app-icon.png _site/web/assets/samra-app-icon.png
+          cp web/samra-bridge.js _site/web/samra-bridge.js
           cp -R web/wasm _site/web/
           test -s _site/web/wasm/car-parser/samra_car_parser.js
           test -s _site/web/wasm/car-parser/samra_car_parser_bg.wasm

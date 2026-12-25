@@ -59,6 +59,8 @@
       const parser = await import("./web/wasm/car-parser/samra_car_parser.js");
       await parser.default();
       globalThis.SamraCarParser = parser;
+      const { installSamraBridge } = await import("./web/samra-bridge.js");
+      installSamraBridge(parser);
 
       const { init } = await import("./web/wasm/index.bundle.js");
       await init({});
