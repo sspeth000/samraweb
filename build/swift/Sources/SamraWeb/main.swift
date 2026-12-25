@@ -314,6 +314,10 @@ func renderArchive(_ json: String) {
 
     emptyRecents["textContent"] = .string("\(fileName)\n\(assets.count) catalog renditions")
     status["textContent"] = .string("Loaded \(assets.count) renditions from \(fileName).")
+    // These welcome-window footer controls overlap the catalog browser once it is open.
+    // The toolbar already displays the loaded rendition count, so hide the footer here.
+    status["style"].object!["display"] = .string("none")
+    preference["style"].object!["display"] = .string("none")
 
     let toolbar = makeElement("header", style: """
     flex:0 0 auto;min-height:54px;box-sizing:border-box;padding:10px 16px;
