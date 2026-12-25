@@ -135,7 +135,7 @@ width:min(100% - 48px,430px);display:flex;align-items:center;
 flex-direction:column;margin-top:54px;
 """)
 let appIcon = makeElement("img", style: "display:block;width:112px;height:112px;object-fit:contain;")
-appIcon["src"] = .string("./web/assets/samra-app-icon.png?v=original-20261225")
+appIcon["src"] = .string("./web/assets/application-general.png")
 appIcon["alt"] = .string("")
 let heading = makeElement("h1", text: "Welcome to Samra", style: """
 margin:8px 0 0;font-size:30px;line-height:1.2;font-weight:400;letter-spacing:-.65px;
