@@ -125,6 +125,7 @@ width:max-content;max-width:100%;margin-top:40px;
 """)
 
 let fileInput = makeElement("input")
+let fileInputBox = MainThreadBox(fileInput)
 fileInput["type"] = .string("file")
 fileInput["accept"] = .string(".car,application/octet-stream")
 fileInput["hidden"] = .boolean(true)
@@ -135,6 +136,7 @@ color:#77777b;font-size:11px;text-align:center;overflow-wrap:anywhere;
 """)
 status.setAttribute!("role", "status")
 status.setAttribute!("aria-live", "polite")
+let statusBox = MainThreadBox(status)
 
 let openButton = makeElement("button", style: """
 display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:0;
@@ -298,7 +300,7 @@ func renderArchive(_ json: String) {
     reopen.setAttribute!("type", "button")
     reopen["onclick"] = .object(JSClosure { _ in
         MainActor.assumeIsolated {
-            _ = fileInput.click!()
+            _ = fileInputBox.value.click()
             return JSValue.undefined
         }
     })
@@ -344,7 +346,6 @@ func renderArchive(_ json: String) {
         selectedAssetId = assetId
         let bridge = JSObject.global["SamraBrowser"].object!
         let previewPaneBox = MainThreadBox(previewPane)
-        let statusBox = MainThreadBox(status)
         let success = JSClosure { arguments in
             let json = arguments.first?.string ?? "{}"
             return MainActor.assumeIsolated {
@@ -420,7 +421,6 @@ func renderArchive(_ json: String) {
     }
 }
 
-let fileInputBox = MainThreadBox(fileInput)
 openButton["onclick"] = .object(JSClosure { _ in
     return MainActor.assumeIsolated {
         _ = fileInputBox.value.click()
