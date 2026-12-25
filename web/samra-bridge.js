@@ -224,9 +224,11 @@ export function installSamraBridge(parser) {
         const mime = isJPEG ? "image/jpeg" : "image/png";
         const name = safeFileName(fileName || ("rendition." + (isJPEG ? "jpg" : "png")));
 
-        // Match the catalog rendition exporter: create a Blob URL and click
-        // a hidden download anchor. Do not invoke the iOS share sheet.
-        triggerBlobDownload(blob, name);
+        // iOS Safari may preview image/* Blob URLs and surface its share UI
+        // instead of treating them as downloads. Keep the real file extension,
+        // but serve the bytes as a generic binary download like an attachment.
+        const downloadBlob = new Blob([blob], { type: "application/octet-stream" });
+        triggerBlobDownload(downloadBlob, name);
         report(onSuccess, { format: mime, fileName: name, method: "download" });
       } catch (error) { fail(onError, error); }
     },
