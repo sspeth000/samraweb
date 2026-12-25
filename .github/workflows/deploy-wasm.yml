@@ -24,7 +24,6 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      # Keep the pinned Swift compiler, SDK, and SwiftPM products between runs.
       - name: Cache Swift toolchain and WASM SDK
         uses: actions/cache@v4
         with:
@@ -44,8 +43,6 @@ jobs:
           restore-keys: |
             samra-swiftpm-ubuntu24-
 
-      # Rust's compiler is provided by the hosted runner. Cache Cargo downloads,
-      # wasm-pack, and the project target directory so repeat builds avoid setup.
       - name: Cache Rust parser toolchain and dependencies
         uses: actions/cache@v4
         with:
@@ -58,7 +55,10 @@ jobs:
           restore-keys: |
             samra-rust-wasm-${{ runner.os }}-
 
+      # Run wasm-pack from the crate directory. Its --out-dir is relative to
+      # the current working directory, not the repository root.
       - name: Build the Rust asset-catalog parser
+        working-directory: build/rust
         shell: bash
         run: |
           set -euo pipefail
@@ -70,59 +70,55 @@ jobs:
           if ! command -v wasm-pack >/dev/null 2>&1; then
             cargo install wasm-pack --locked
           fi
-          wasm-pack build build/rust --target web --release --out-dir pkg --no-opt
+          wasm-pack build . --target web --release --out-dir pkg --no-opt
+          test -s pkg/samra_car_parser.js
+          test -s pkg/samra_car_parser_bg.wasm
+          test "$(od -An -tx1 -N4 pkg/samra_car_parser_bg.wasm | tr -d ' \n')" = "0061736d"
 
       - name: Set up the pinned Swift toolchain and build
         working-directory: build/swift
         shell: bash
         run: |
           set -euo pipefail
-
           export SWIFTLY_HOME_DIR="$HOME/.local/share/swiftly"
           export SWIFTLY_BIN_DIR="$HOME/.local/bin"
           mkdir -p "$SWIFTLY_HOME_DIR" "$SWIFTLY_BIN_DIR"
-
           if [ ! -x "$SWIFTLY_BIN_DIR/swiftly" ]; then
             curl -fsSL https://download.swift.org/swiftly/linux/swiftly-x86_64.tar.gz -o "$RUNNER_TEMP/swiftly.tar.gz"
             tar -xzf "$RUNNER_TEMP/swiftly.tar.gz" -C "$RUNNER_TEMP"
             "$RUNNER_TEMP/swiftly" init --quiet-shell-followup
           fi
-
           source "$SWIFTLY_HOME_DIR/env.sh"
           hash -r
-
           if [ -d "$SWIFTLY_HOME_DIR/toolchains" ]; then
             find "$SWIFTLY_HOME_DIR/toolchains" -mindepth 1 -maxdepth 1 -type d ! -name '6.4.4' -exec rm -rf {} +
           fi
-
           if [ ! -d "$SWIFTLY_HOME_DIR/toolchains/6.4.4" ]; then
             swiftly install 6.4.4
           fi
           swiftly use 6.4.4
-
           test "$(swift --version | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)" = "6.4.4"
           swift --version
-
           WASM_SDK_NAME="swift-6.4.4-RELEASE_wasm"
           if ! swift sdk list | grep -Fq "$WASM_SDK_NAME"; then
             swift sdk install https://download.swift.org/swift-6.4.4-release/wasm-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_wasm.artifactbundle.tar.gz --checksum 01e9c7af493f398d545050d5279901fff0fd9f3d0bd2fb345fd5ea862063a734
           fi
-
           swift package --swift-sdk swift-6.4.4-RELEASE_wasm js -c release
 
-      - name: Assemble browser files and TypeScript declarations
+      - name: Assemble and verify browser files
+        shell: bash
         run: |
           set -euo pipefail
           PACKAGE_DIR="build/swift/.build/plugins/PackageToJS/outputs/Package"
           RUST_PACKAGE_DIR="build/rust/pkg"
-          mkdir -p "$PACKAGE_DIR"
+          test -s "$PACKAGE_DIR/index.js"
+          test -s "$PACKAGE_DIR/SamraWeb.wasm"
+          test -s "$RUST_PACKAGE_DIR/samra_car_parser.js"
+          test -s "$RUST_PACKAGE_DIR/samra_car_parser_bg.wasm"
 
-          # Bundle the WASI shim so browsers can load the Swift runtime without bare npm imports.
           npm install --prefix "$PACKAGE_DIR" --omit=dev --no-audit --no-fund
           npx --yes esbuild@0.25.0 "$PACKAGE_DIR/index.js" \
-            --bundle \
-            --format=esm \
-            --platform=browser \
+            --bundle --format=esm --platform=browser \
             --outfile="$PACKAGE_DIR/index.bundle.js"
 
           rm -rf build/typescript
@@ -132,32 +128,33 @@ jobs:
             mkdir -p "build/typescript/$(dirname "$relative")"
             cp "$declaration" "build/typescript/$relative"
           done < <(find "$PACKAGE_DIR" -type f -name '*.d.ts' -print0)
-
-          # Keep Rust-generated declarations in the build-only area as well.
           mkdir -p build/typescript/car-parser
           find "$RUST_PACKAGE_DIR" -maxdepth 1 -type f -name '*.d.ts' \
             -exec cp {} build/typescript/car-parser/ \;
 
           rsync -a --delete \
-            --exclude=node_modules/ \
-            --exclude='*.d.ts' \
-            --exclude=package.json \
-            --exclude=package-lock.json \
-            --exclude=index.js \
-            "$PACKAGE_DIR/" web/wasm/
+            --exclude=node_modules/ --exclude='*.d.ts' \
+            --exclude=package.json --exclude=package-lock.json \
+            --exclude=index.js "$PACKAGE_DIR/" web/wasm/
 
-          # web/ contains browser runtime assets only. Swift and Rust sources stay in build/.
           mkdir -p web/wasm/car-parser
           rsync -a --delete \
-            --exclude='*.d.ts' \
-            --exclude='package.json' \
-            --exclude='README.md' \
+            --exclude='*.d.ts' --exclude=package.json --exclude=README.md \
             "$RUST_PACKAGE_DIR/" web/wasm/car-parser/
+
+          # Fail here rather than publishing a page with a missing module.
+          test -s web/wasm/index.bundle.js
+          test -s web/wasm/SamraWeb.wasm
+          test -s web/wasm/car-parser/samra_car_parser.js
+          test -s web/wasm/car-parser/samra_car_parser_bg.wasm
+          test "$(od -An -tx1 -N4 web/wasm/car-parser/samra_car_parser_bg.wasm | tr -d ' \n')" = "0061736d"
 
           mkdir -p _site/web/assets
           cp index.html _site/index.html
           cp web/assets/samra-app-icon.png _site/web/assets/samra-app-icon.png
           cp -R web/wasm _site/web/
+          test -s _site/web/wasm/car-parser/samra_car_parser.js
+          test -s _site/web/wasm/car-parser/samra_car_parser_bg.wasm
 
       - name: Commit generated WASM and declarations to main
         run: |
