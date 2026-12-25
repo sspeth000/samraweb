@@ -207,8 +207,10 @@ impl SamraArchive {
         to_js(&result)
     }
 
-    /// Match the original Swift diff's identity rule: rendition names are
-    /// compared, then left-only entries are Added and right-only entries Removed.
+    /// Compare rendition identity and content. A stable identity is the facet,
+    /// rendition name, and CoreUI key tuple. Matching identities are then checked
+    /// for metadata and source-payload changes instead of being blindly counted
+    /// as unchanged by name alone.
     #[wasm_bindgen(js_name = diffAgainst)]
     pub fn diff_against(&self, other: &SamraArchive) -> Result<JsValue, JsValue> {
         let left = self.archive.list_assets();
@@ -217,15 +219,56 @@ impl SamraArchive {
         let left_values = left.iter().map(to_json).collect::<Result<Vec<_>, _>>()?;
         let mut right_used = vec![false; right.len()];
         let mut added = Vec::new();
+        let mut changed = Vec::new();
         let mut unchanged = 0usize;
 
         for (left_index, left_asset) in left.iter().enumerate() {
-            let name = &left_asset.rendition_name;
-            if let Some((right_index, _)) = right.iter().enumerate().find(|(index, item)| {
-                !right_used[*index] && item.rendition_name == *name
-            }) {
+            let matched = right.iter().enumerate().find(|(index, item)| {
+                !right_used[*index]
+                    && item.facet_name == left_asset.facet_name
+                    && item.rendition_name == left_asset.rendition_name
+                    && item.key_values == left_asset.key_values
+            });
+
+            if let Some((right_index, right_asset)) = matched {
                 right_used[right_index] = true;
-                unchanged += 1;
+                let mut before = right_values[right_index].clone();
+                let mut after = left_values[left_index].clone();
+
+                // Runtime row IDs and legacy entry IDs are positional. They are
+                // not rendition content and can change when catalog ordering changes.
+                for snapshot in [&mut before, &mut after] {
+                    if let Some(object) = snapshot.as_object_mut() {
+                        object.remove("id");
+                        object.remove("legacy_entry_id");
+                    }
+                }
+
+                let left_target = TargetInput {
+                    asset_id: Some(left_asset.id.clone()),
+                    key_values: None,
+                };
+                let right_target = TargetInput {
+                    asset_id: Some(right_asset.id.clone()),
+                    key_values: None,
+                };
+                let left_payload = self.archive.source_bytes(left_target)
+                    .map_err(|error| error.to_js_value())?;
+                let right_payload = other.archive.source_bytes(right_target)
+                    .map_err(|error| error.to_js_value())?;
+                let payload_changed = left_payload.0 != right_payload.0;
+
+                if before != after || payload_changed {
+                    let changed_fields = changed_field_names(&before, &after);
+                    changed.push(RenditionChange {
+                        before: right_values[right_index].clone(),
+                        after: left_values[left_index].clone(),
+                        changed_fields,
+                        payload_changed,
+                    });
+                } else {
+                    unchanged += 1;
+                }
             } else {
                 added.push(left_values[left_index].clone());
             }
@@ -238,6 +281,7 @@ impl SamraArchive {
         to_js(&CatalogDiff {
             added,
             removed,
+            changed,
             unchanged,
             left_count: left.len(),
             right_count: right.len(),
@@ -245,11 +289,37 @@ impl SamraArchive {
     }
 }
 
+fn changed_field_names(before: &Value, after: &Value) -> Vec<String> {
+    let mut names = Vec::new();
+    let before_object = before.as_object();
+    let after_object = after.as_object();
+    if let (Some(before_object), Some(after_object)) = (before_object, after_object) {
+        for key in before_object.keys().chain(after_object.keys()) {
+            if names.contains(key) { continue; }
+            if before_object.get(key) != after_object.get(key) {
+                names.push(key.clone());
+            }
+        }
+    }
+    names.sort();
+    names
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RenditionChange {
+    before: Value,
+    after: Value,
+    changed_fields: Vec<String>,
+    payload_changed: bool,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct CatalogDiff {
     added: Vec<Value>,
     removed: Vec<Value>,
+    changed: Vec<RenditionChange>,
     unchanged: usize,
     left_count: usize,
     right_count: usize,
