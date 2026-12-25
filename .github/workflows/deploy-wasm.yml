@@ -140,6 +140,7 @@ jobs:
           mkdir -p web/wasm/car-parser
           rsync -a --delete \
             --exclude='*.d.ts' --exclude=package.json --exclude=README.md \
+            --exclude=.gitignore \
             "$RUST_PACKAGE_DIR/" web/wasm/car-parser/
 
           # Fail here rather than publishing a page with a missing module.
@@ -162,6 +163,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add web/wasm build/typescript
+          # wasm-pack's generated package may include ignore rules; force-add
+          # the runtime files that the browser imports and fetches.
+          git add -f web/wasm/car-parser/samra_car_parser.js web/wasm/car-parser/samra_car_parser_bg.wasm
           if git diff --cached --quiet; then
             echo "Generated browser files are already up to date."
           else
