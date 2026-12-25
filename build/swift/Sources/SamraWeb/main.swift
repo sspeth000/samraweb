@@ -61,7 +61,7 @@ body["style"].object!["cssText"] = .string(pageStyle)
 
 let responsiveStyle = makeElement("style", text: """
 html, body { width:100%; height:100%; margin:0; overflow:hidden !important; overscroll-behavior:none; }
-#samra-window { width:min(1180px,100vw); height:min(780px,100dvh); max-width:100vw; max-height:100dvh; min-height:0; overflow:hidden; box-sizing:border-box; }
+#samra-window { width:min(1180px,calc(100vw - 16px)); height:min(780px,calc(100dvh - 16px)); max-width:calc(100vw - 16px); max-height:calc(100dvh - 16px); min-height:0; overflow:hidden; box-sizing:border-box; }
 #samra-browser-layout { display:grid; grid-template-columns:190px minmax(0,1fr); flex:1; min-width:0; min-height:0; overflow:hidden; }
 #samra-browser-layout.samra-has-inspector { grid-template-columns:190px minmax(320px,1fr) minmax(330px,.78fr); }
 #samra-type-sidebar { min-width:0; min-height:0; overflow:auto; border-right:1px solid #c8c8c8; background:#e7e7e7; }
@@ -76,7 +76,7 @@ html, body { width:100%; height:100%; margin:0; overflow:hidden !important; over
 #samra-browser-toolbar { min-height:56px; border-bottom:1px solid #c8c8c8; background:linear-gradient(#f5f5f5,#e8e8e8); }
 #samra-browser-search { width:min(360px,34vw); height:28px; border:1px solid #c6c6c6; border-radius:7px; background:rgba(255,255,255,.88); box-shadow:inset 0 1px 2px rgba(0,0,0,.06); }
 @media(max-width:760px) {
-  #samra-window { width:100vw !important; height:100dvh !important; max-width:100vw !important; max-height:100dvh !important; min-height:0 !important; grid-template-columns:1fr !important; border-radius:0 !important; }
+  #samra-window { width:calc(100vw - 16px) !important; height:calc(100dvh - 16px) !important; max-width:calc(100vw - 16px) !important; max-height:calc(100dvh - 16px) !important; min-height:0 !important; grid-template-columns:1fr !important; border-radius:10px !important; }
   #samra-sidebar { display:none !important; }
   #samra-type-sidebar { display:none !important; }
   #samra-browser-layout, #samra-browser-layout.samra-has-inspector { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; }
