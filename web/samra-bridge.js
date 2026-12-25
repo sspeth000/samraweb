@@ -195,8 +195,9 @@ export function installSamraBridge(parser) {
         if (!source.ok) throw new Error("The selected preview could not be read.");
         const sourceBlob = await source.blob();
         const image = new Image();
-        image.src = URL.createObjectURL(sourceBlob);
-        try { await image.decode(); } finally { /* the canvas receives decoded pixels below */ }
+        const temporaryURL = URL.createObjectURL(sourceBlob);
+        image.src = temporaryURL;
+        try { await image.decode(); } finally { URL.revokeObjectURL(temporaryURL); }
         const canvas = document.createElement("canvas");
         canvas.width = image.naturalWidth;
         canvas.height = image.naturalHeight;
