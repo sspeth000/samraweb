@@ -442,13 +442,14 @@ func renderDiffResults(_ json: String) {
     }
     let listBox = MainThreadBox(list)
     let rowsSearchBox = MainThreadBox(search)
+    let allRowsBox = MainThreadBox(allRows)
     search["oninput"] = .object(JSClosure { _ -> JSValue in
         return runOnBrowserThread {
             let query = rowsSearchBox.value["value"].string ?? ""
             listBox.value["textContent"] = .string("")
             let normalized = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             var visible = 0
-            for (kind, asset) in allRows {
+            for (kind, asset) in allRowsBox.value {
                 let name = stringValue(asset["rendition_name"])
                 let facet = stringValue(asset["facet_name"])
                 let dimensions = "\(stringValue(asset["width"])) × \(stringValue(asset["height"]))"
@@ -465,7 +466,7 @@ func renderDiffResults(_ json: String) {
                 append(row, to: listBox.value)
             }
             if visible == 0 {
-                append(makeElement("p", text: allRows.isEmpty ? "These catalogs have no differences." : "No changed renditions match your search.", style: "padding:16px;color:#77777b;font-size:12px;text-align:center;"), to: listBox.value)
+                append(makeElement("p", text: allRowsBox.value.isEmpty ? "These catalogs have no differences." : "No changed renditions match your search.", style: "padding:16px;color:#77777b;font-size:12px;text-align:center;"), to: listBox.value)
             }
             return .undefined
         }
