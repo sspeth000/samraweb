@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ededed">
-  <meta name="description" content="Samra, a Swift and WebAssembly asset catalog application.">
+  <meta name="description" content="Samra, a macOS-inspired asset catalog application powered by Swift and Rust WebAssembly.">
   <link rel="icon" type="image/png" href="./web/assets/samra-app-icon.png">
   <title>Samra</title>
   <style>
@@ -45,10 +45,10 @@
 <body>
   <main id="samra-boot" role="status" aria-live="polite">
     <h1 id="samra-boot-title">Starting Samra…</h1>
-    <p id="samra-boot-detail">Loading the Swift WebAssembly application. The first load may take a little while.</p>
+    <p id="samra-boot-detail">Loading Samra's Swift interface and Rust asset-catalog engine.</p>
     <p id="samra-boot-error" hidden></p>
   </main>
-  <noscript>Samra requires JavaScript to initialize its Swift WebAssembly runtime.</noscript>
+  <noscript>Samra requires JavaScript to initialize its WebAssembly modules.</noscript>
   <script type="module">
     const boot = document.getElementById("samra-boot");
     const title = document.getElementById("samra-boot-title");
@@ -56,12 +56,16 @@
     const errorBox = document.getElementById("samra-boot-error");
 
     try {
+      const parser = await import("./web/wasm/car-parser/samra_car_parser.js");
+      await parser.default();
+      globalThis.SamraCarParser = parser;
+
       const { init } = await import("./web/wasm/index.bundle.js");
       await init({});
 
       const app = document.querySelector('main[aria-label="Samra"]');
       if (!app) {
-        throw new Error("The WebAssembly module started, but Samra did not create its interface.");
+        throw new Error("The WebAssembly modules started, but Samra did not create its interface.");
       }
 
       boot?.remove();

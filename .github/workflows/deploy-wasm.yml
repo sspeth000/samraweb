@@ -24,7 +24,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      # Keep one pinned compiler and the matching WASM SDK between runs.
+      # Keep the pinned Swift compiler, SDK, and SwiftPM products between runs.
       - name: Cache Swift toolchain and WASM SDK
         uses: actions/cache@v4
         with:
@@ -44,6 +44,34 @@ jobs:
           restore-keys: |
             samra-swiftpm-ubuntu24-
 
+      # Rust's compiler is provided by the hosted runner. Cache Cargo downloads,
+      # wasm-pack, and the project target directory so repeat builds avoid setup.
+      - name: Cache Rust parser toolchain and dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin
+            ~/.cargo/registry
+            ~/.cargo/git
+            build/rust/target
+          key: samra-rust-wasm-${{ runner.os }}-${{ hashFiles('build/rust/Cargo.toml') }}
+          restore-keys: |
+            samra-rust-wasm-${{ runner.os }}-
+
+      - name: Build the Rust asset-catalog parser
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustc --version
+          cargo --version
+          if ! rustup target list --installed | grep -qx 'wasm32-unknown-unknown'; then
+            rustup target add wasm32-unknown-unknown
+          fi
+          if ! command -v wasm-pack >/dev/null 2>&1; then
+            cargo install wasm-pack --locked
+          fi
+          wasm-pack build build/rust --target web --release --out-dir pkg --no-opt
+
       - name: Set up the pinned Swift toolchain and build
         working-directory: build/swift
         shell: bash
@@ -54,7 +82,6 @@ jobs:
           export SWIFTLY_BIN_DIR="$HOME/.local/bin"
           mkdir -p "$SWIFTLY_HOME_DIR" "$SWIFTLY_BIN_DIR"
 
-          # Install Swiftly only on a cache miss.
           if [ ! -x "$SWIFTLY_BIN_DIR/swiftly" ]; then
             curl -fsSL https://download.swift.org/swiftly/linux/swiftly-x86_64.tar.gz -o "$RUNNER_TEMP/swiftly.tar.gz"
             tar -xzf "$RUNNER_TEMP/swiftly.tar.gz" -C "$RUNNER_TEMP"
@@ -64,7 +91,6 @@ jobs:
           source "$SWIFTLY_HOME_DIR/env.sh"
           hash -r
 
-          # Remove any stale Swiftly-managed compiler versions. Samra uses 6.4.4 only.
           if [ -d "$SWIFTLY_HOME_DIR/toolchains" ]; then
             find "$SWIFTLY_HOME_DIR/toolchains" -mindepth 1 -maxdepth 1 -type d ! -name '6.4.4' -exec rm -rf {} +
           fi
@@ -88,9 +114,10 @@ jobs:
         run: |
           set -euo pipefail
           PACKAGE_DIR="build/swift/.build/plugins/PackageToJS/outputs/Package"
+          RUST_PACKAGE_DIR="build/rust/pkg"
           mkdir -p "$PACKAGE_DIR"
 
-          # Bundle the WASI shim so browsers can load the runtime without bare npm imports.
+          # Bundle the WASI shim so browsers can load the Swift runtime without bare npm imports.
           npm install --prefix "$PACKAGE_DIR" --omit=dev --no-audit --no-fund
           npx --yes esbuild@0.25.0 "$PACKAGE_DIR/index.js" \
             --bundle \
@@ -98,7 +125,6 @@ jobs:
             --platform=browser \
             --outfile="$PACKAGE_DIR/index.bundle.js"
 
-          # Keep generated TypeScript declarations in the build-only area.
           rm -rf build/typescript
           mkdir -p build/typescript
           while IFS= read -r -d '' declaration; do
@@ -107,8 +133,19 @@ jobs:
             cp "$declaration" "build/typescript/$relative"
           done < <(find "$PACKAGE_DIR" -type f -name '*.d.ts' -print0)
 
-          # The website receives only browser runtime files and the actual WASM module.
-          mkdir -p web/wasm
+          # Keep Rust-generated declarations in the build-only area as well.
+          mkdir -p build/typescript/car-parser
+          find "$RUST_PACKAGE_DIR" -maxdepth 1 -type f -name '*.d.ts' \
+            -exec cp {} build/typescript/car-parser/ \;
+
+          # web/ contains browser runtime assets only. Swift and Rust sources stay in build/.
+          mkdir -p web/wasm/car-parser
+          rsync -a --delete \
+            --exclude='*.d.ts' \
+            --exclude='package.json' \
+            --exclude='README.md' \
+            "$RUST_PACKAGE_DIR/" web/wasm/car-parser/
+
           rsync -a --delete \
             --exclude=node_modules/ \
             --exclude='*.d.ts' \
@@ -117,7 +154,6 @@ jobs:
             --exclude=index.js \
             "$PACKAGE_DIR/" web/wasm/
 
-          # Deploy exactly the same visible repository output to GitHub Pages.
           mkdir -p _site/web/assets
           cp index.html _site/index.html
           cp web/assets/samra-app-icon.png _site/web/assets/samra-app-icon.png
@@ -132,7 +168,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "Generated browser files are already up to date."
           else
-            git commit -m "Build and publish Samra WebAssembly files"
+            git commit -m "Build and publish Samra browser parser"
             git push
           fi
 
