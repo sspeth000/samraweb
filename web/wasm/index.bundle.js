@@ -227,15 +227,26 @@ var SLOT_MASK = (1 << SLOT_BITS) - 1;
 var GEN_MASK = (1 << 32 - SLOT_BITS) - 1;
 var JSObjectSpace = class {
   constructor() {
+    this._slotByValue = /* @__PURE__ */ new Map();
     this._values = [];
     this._stateBySlot = [];
     this._freeSlotStack = [];
     this._values[0] = void 0;
     this._values[1] = globalVariable;
+    this._slotByValue.set(globalVariable, 1);
     this._stateBySlot[1] = 1;
   }
-  // Returns a reference to a new slot, even when another slot holds `value`.
   retain(value) {
+    const slot = this._slotByValue.get(value);
+    if (slot !== void 0) {
+      const state2 = this._stateBySlot[slot];
+      const nextState = state2 + 1 >>> 0;
+      if ((nextState & SLOT_MASK) === 0) {
+        throw new RangeError(`Reference count overflow at slot ${slot}`);
+      }
+      this._stateBySlot[slot] = nextState;
+      return (nextState & ~SLOT_MASK | slot) >>> 0;
+    }
     let newSlot;
     let state;
     if (this._freeSlotStack.length > 0) {
@@ -251,6 +262,7 @@ var JSObjectSpace = class {
     }
     this._stateBySlot[newSlot] = state;
     this._values[newSlot] = value;
+    this._slotByValue.set(value, newSlot);
     return (state & ~SLOT_MASK | newSlot) >>> 0;
   }
   retainByRef(reference) {
@@ -270,6 +282,7 @@ var JSObjectSpace = class {
       this._stateBySlot[slot] = state - 1 >>> 0;
       return;
     }
+    this._slotByValue.delete(this._values[slot]);
     this._values[slot] = void 0;
     const nextGen = (state >>> SLOT_BITS) + 1 & GEN_MASK;
     this._stateBySlot[slot] = nextGen << SLOT_BITS >>> 0;
@@ -647,10 +660,6 @@ var SwiftRuntime = class {
         const rhs = memory.getObject(rhs_ref);
         return lhs == rhs;
       },
-      swjs_value_strict_equals: (lhs_ref, rhs_ref) => {
-        const memory = this.memory;
-        return memory.getObject(lhs_ref) === memory.getObject(rhs_ref);
-      },
       swjs_create_function: (host_func_id, line, file) => {
         var _a;
         const fileString = this.memory.getObject(file);
@@ -679,7 +688,7 @@ var SwiftRuntime = class {
       swjs_load_typed_array: (ref, buffer) => {
         const memory = this.memory;
         const typedArray = memory.getObject(ref);
-        const bytes = new Uint8Array(typedArray.buffer, typedArray.byteOffset, typedArray.byteLength);
+        const bytes = new Uint8Array(typedArray.buffer);
         this.getUint8Array().set(bytes, buffer >>> 0);
       },
       swjs_release: (ref) => {
