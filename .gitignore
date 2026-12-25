@@ -1,0 +1,7 @@
+# Swift package build output
+.build/
+**/.build/
+
+# Node dependencies
+node_modules/
+**/node_modules/

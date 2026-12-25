@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths-ignore:
       - 'web/wasm/**'
+      - 'build/typescript/**'
   workflow_dispatch:
 
 permissions:
@@ -38,13 +39,13 @@ jobs:
         with:
           path: |
             ~/.cache/org.swift.swiftpm
-            web/.build
-          key: samra-swiftpm-ubuntu24-${{ hashFiles('web/Package.swift', 'web/Package.resolved') }}
+            build/swift/.build
+          key: samra-swiftpm-ubuntu24-${{ hashFiles('build/swift/Package.swift', 'build/swift/Package.resolved') }}
           restore-keys: |
             samra-swiftpm-ubuntu24-
 
       - name: Set up the pinned Swift toolchain and build
-        working-directory: web
+        working-directory: build/swift
         shell: bash
         run: |
           set -euo pipefail
@@ -83,10 +84,10 @@ jobs:
 
           swift package --swift-sdk swift-6.4.4-RELEASE_wasm js -c release
 
-      - name: Assemble WASM files for the repository and Pages
+      - name: Assemble browser files and TypeScript declarations
         run: |
           set -euo pipefail
-          PACKAGE_DIR="web/.build/plugins/PackageToJS/outputs/Package"
+          PACKAGE_DIR="build/swift/.build/plugins/PackageToJS/outputs/Package"
           mkdir -p "$PACKAGE_DIR"
 
           # Bundle the WASI shim so browsers can load the runtime without bare npm imports.
@@ -97,9 +98,24 @@ jobs:
             --platform=browser \
             --outfile="$PACKAGE_DIR/index.bundle.js"
 
-          # Keep the generated WASM and its browser runtime beside the Swift sources.
+          # Keep generated TypeScript declarations in the build-only area.
+          rm -rf build/typescript
+          mkdir -p build/typescript
+          while IFS= read -r -d '' declaration; do
+            relative="${declaration#"$PACKAGE_DIR"/}"
+            mkdir -p "build/typescript/$(dirname "$relative")"
+            cp "$declaration" "build/typescript/$relative"
+          done < <(find "$PACKAGE_DIR" -type f -name '*.d.ts' -print0)
+
+          # The website receives only browser runtime files and the actual WASM module.
           mkdir -p web/wasm
-          rsync -a --delete --exclude=node_modules/ "$PACKAGE_DIR/" web/wasm/
+          rsync -a --delete \
+            --exclude=node_modules/ \
+            --exclude='*.d.ts' \
+            --exclude=package.json \
+            --exclude=package-lock.json \
+            --exclude=index.js \
+            "$PACKAGE_DIR/" web/wasm/
 
           # Deploy exactly the same visible repository output to GitHub Pages.
           mkdir -p _site/web/assets
@@ -107,14 +123,14 @@ jobs:
           cp web/assets/samra-app-icon.png _site/web/assets/samra-app-icon.png
           cp -R web/wasm _site/web/
 
-      - name: Commit generated WASM files to main
+      - name: Commit generated WASM and declarations to main
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add web/wasm
+          git add web/wasm build/typescript
           if git diff --cached --quiet; then
-            echo "Generated WASM files are already up to date."
+            echo "Generated browser files are already up to date."
           else
             git commit -m "Build and publish Samra WebAssembly files"
             git push
