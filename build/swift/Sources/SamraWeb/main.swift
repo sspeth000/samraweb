@@ -1,5 +1,5 @@
 import Foundation
-import JavaScriptKit
+@preconcurrency import JavaScriptKit
 
 final class MainThreadBox<T>: @unchecked Sendable {
     let value: T
@@ -11,7 +11,6 @@ let body = document["body"].object!
 
 document["title"] = .string("Samra")
 
-@MainActor
 func makeElement(
     _ tag: String,
     text: String? = nil,
@@ -27,10 +26,11 @@ func makeElement(
     return element
 }
 
-@MainActor
 func append(_ child: JSObject, to parent: JSObject) {
     _ = parent.appendChild!(child)
 }
+
+func runOnBrowserThread<T>(_ body: () -> T) -> T { body() }
 
 func stringValue(_ value: Any?) -> String {
     guard let value, !(value is NSNull) else { return "—" }
@@ -189,7 +189,6 @@ append(sidebar, to: window)
 append(welcome, to: window)
 append(window, to: body)
 
-@MainActor
 func showPreview(_ response: [String: Any], in pane: JSObject) {
     pane["textContent"] = .string("")
     let asset = dictionary(response["asset"])
@@ -270,7 +269,6 @@ func showPreview(_ response: [String: Any], in pane: JSObject) {
     append(details, to: pane)
 }
 
-@MainActor
 func renderArchive(_ json: String) {
     let result = parseJSON(json)
     let assets = result["assets"] as? [[String: Any]] ?? []
@@ -342,14 +340,14 @@ func renderArchive(_ json: String) {
         let previewPaneBox = MainThreadBox(previewPane)
         let success = JSClosure { arguments -> JSValue in
             let json = arguments.first?.string ?? "{}"
-            return MainActor.assumeIsolated {
+            return runOnBrowserThread {
                 showPreview(parseJSON(json), in: previewPaneBox.value)
                 return .undefined
             }
         }
         let failure = JSClosure { arguments -> JSValue in
             let message = arguments.first?.string ?? "Unknown parser error"
-            return MainActor.assumeIsolated {
+            return runOnBrowserThread {
                 statusBox.value["textContent"] = .string("Preview failed: \(message)")
                 return .undefined
             }
@@ -385,7 +383,7 @@ func renderArchive(_ json: String) {
             let assetBox = MainThreadBox(asset)
             let searchInputBox = MainThreadBox(searchInput)
             row["onclick"] = .object(JSClosure { _ -> JSValue in
-                return MainActor.assumeIsolated {
+                return runOnBrowserThread {
                     selectAsset(assetBox.value)
                     renderRows(searchInputBox.value["value"].string ?? "")
                     return .undefined
@@ -401,7 +399,7 @@ func renderArchive(_ json: String) {
 
     let searchInputBox = MainThreadBox(searchInput)
     searchInput["oninput"] = .object(JSClosure { _ -> JSValue in
-        return MainActor.assumeIsolated {
+        return runOnBrowserThread {
             renderRows(searchInputBox.value["value"].string ?? "")
             return .undefined
         }
@@ -416,7 +414,7 @@ func renderArchive(_ json: String) {
 }
 
 fileInput["onchange"] = .object(JSClosure { _ -> JSValue in
-    return MainActor.assumeIsolated {
+    return runOnBrowserThread {
         guard let files = fileInput["files"].object,
               let selectedFile = files[0].object else {
             return .undefined
@@ -426,14 +424,14 @@ fileInput["onchange"] = .object(JSClosure { _ -> JSValue in
         let bridge = JSObject.global["SamraBrowser"].object!
         let success = JSClosure { arguments -> JSValue in
             let json = arguments.first?.string ?? "{}"
-            return MainActor.assumeIsolated {
+            return runOnBrowserThread {
                 renderArchive(json)
                 return .undefined
             }
         }
         let failure = JSClosure { arguments -> JSValue in
             let message = arguments.first?.string ?? "Unknown parser error"
-            return MainActor.assumeIsolated {
+            return runOnBrowserThread {
                 statusBox.value["textContent"] = .string("Could not open catalog: \(message)")
                 return .undefined
             }
