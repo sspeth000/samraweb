@@ -7,12 +7,75 @@
   <meta name="description" content="Samra, a Swift and WebAssembly asset catalog application.">
   <link rel="icon" type="image/png" href="./web/assets/samra-app-icon.png">
   <title>Samra</title>
+  <style>
+    html, body { min-height: 100%; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #777;
+      color: #1d1d1f;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    }
+    #samra-boot {
+      box-sizing: border-box;
+      width: min(420px, calc(100vw - 36px));
+      padding: 28px;
+      border: 1px solid #d2d2d2;
+      border-radius: 12px;
+      background: #ececec;
+      box-shadow: 0 18px 60px rgba(0,0,0,.24);
+    }
+    #samra-boot h1 { margin: 0 0 8px; font-size: 21px; font-weight: 500; }
+    #samra-boot p { margin: 0; color: #666; font-size: 13px; line-height: 1.5; }
+    #samra-boot-error {
+      margin-top: 14px !important;
+      padding: 12px;
+      border-radius: 7px;
+      background: #f5dddd;
+      color: #762626 !important;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px !important;
+    }
+  </style>
 </head>
 <body>
+  <main id="samra-boot" role="status" aria-live="polite">
+    <h1 id="samra-boot-title">Starting Samra…</h1>
+    <p id="samra-boot-detail">Loading the Swift WebAssembly application. The first load may take a little while.</p>
+    <p id="samra-boot-error" hidden></p>
+  </main>
   <noscript>Samra requires JavaScript to initialize its Swift WebAssembly runtime.</noscript>
   <script type="module">
-    import { init } from "./web/wasm/index.js";
-    await init({});
+    const boot = document.getElementById("samra-boot");
+    const title = document.getElementById("samra-boot-title");
+    const detail = document.getElementById("samra-boot-detail");
+    const errorBox = document.getElementById("samra-boot-error");
+
+    try {
+      const { init } = await import("./web/wasm/index.js");
+      await init({});
+
+      const app = document.querySelector('main[aria-label="Samra"]');
+      if (!app) {
+        throw new Error("The WebAssembly module started, but Samra did not create its interface.");
+      }
+
+      boot?.remove();
+    } catch (error) {
+      console.error("Samra startup failed:", error);
+      if (title) title.textContent = "Samra couldn't start";
+      if (detail) detail.textContent = "The browser reached the app, but startup failed. This is the error:";
+      if (errorBox) {
+        errorBox.hidden = false;
+        errorBox.textContent = error instanceof Error
+          ? error.stack || error.message
+          : String(error);
+      }
+    }
   </script>
 </body>
 </html>
