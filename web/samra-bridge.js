@@ -4,6 +4,7 @@ export function installSamraBridge(parser) {
   let archive = null;
   let assetsById = new Map();
   let currentPreviewURL = null;
+  let currentPreviewExports = null;
   let archiveFileName = "Samra.car";
 
   const asBytes = (value) => {
@@ -16,6 +17,17 @@ export function installSamraBridge(parser) {
   const safeFileName = (value, fallback = "rendition.bin") => {
     const name = String(value || fallback).replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim();
     return name || fallback;
+  };
+  const triggerBlobDownload = (blob, fileName) => {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = safeFileName(fileName);
+    anchor.style.display = "none";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };
   const triggerDownload = (bytes, mimeType, fileName) => {
     const blob = new Blob([asBytes(bytes)], { type: mimeType || "application/octet-stream" });
@@ -185,55 +197,58 @@ export function installSamraBridge(parser) {
       } catch (error) { fail(onError, error); }
     },
 
-    async copyPreviewImage(onSuccess, onError) {
+    copyPreviewImage(onSuccess, onError) {
       try {
-        if (!currentPreviewURL) throw new Error("Select an image rendition first.");
+        const png = currentPreviewExports?.png;
+        if (!png) throw new Error("The selected image preview could not be prepared for copying.");
         if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
-          throw new Error("Image clipboard access is not supported by this browser.");
+          throw new Error("This Safari version does not support copying image data. Try updating Safari.");
         }
-        const source = await fetch(currentPreviewURL);
-        if (!source.ok) throw new Error("The selected preview could not be read.");
-        const sourceBlob = await source.blob();
-        const image = new Image();
-        const temporaryURL = URL.createObjectURL(sourceBlob);
-        image.src = temporaryURL;
-        try { await image.decode(); } finally { URL.revokeObjectURL(temporaryURL); }
-        const canvas = document.createElement("canvas");
-        canvas.width = image.naturalWidth;
-        canvas.height = image.naturalHeight;
-        const context = canvas.getContext("2d");
-        if (!context) throw new Error("The browser could not prepare the image for copying.");
-        context.drawImage(image, 0, 0);
-        const png = await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("PNG encoding failed.")), "image/png"));
-        await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
-        report(onSuccess, { copied: "image" });
+        // Start the clipboard write inside the original tap. Safari may reject it
+        // if clipboard.write is delayed until after asynchronous image decoding.
+        const write = navigator.clipboard.write([
+          new ClipboardItem({ "image/png": png }),
+        ]);
+        write.then(
+          () => report(onSuccess, { copied: "image" }),
+          (error) => fail(onError, error),
+        );
       } catch (error) { fail(onError, error); }
     },
 
-    async savePreviewAs(format, fileName, onSuccess, onError) {
+    savePreviewAs(format, fileName, onSuccess, onError) {
       try {
-        if (!currentPreviewURL) throw new Error("Select an image rendition first.");
-        const mime = String(format).toLowerCase() === "jpeg" ? "image/jpeg" : "image/png";
-        const source = await fetch(currentPreviewURL);
-        if (!source.ok) throw new Error("The selected preview could not be read.");
-        const sourceBlob = await source.blob();
-        const image = new Image();
-        const temporaryURL = URL.createObjectURL(sourceBlob);
-        image.src = temporaryURL;
-        try { await image.decode(); } finally { URL.revokeObjectURL(temporaryURL); }
-        const canvas = document.createElement("canvas");
-        canvas.width = image.naturalWidth;
-        canvas.height = image.naturalHeight;
-        const context = canvas.getContext("2d");
-        if (!context) throw new Error("The browser could not prepare the image for export.");
-        context.drawImage(image, 0, 0);
-        const encoded = await new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Image encoding failed.")), mime, 0.96));
-        triggerDownload(new Uint8Array(await encoded.arrayBuffer()), mime, fileName || ("rendition." + (mime === "image/jpeg" ? "jpg" : "png")));
-        report(onSuccess, { format: mime, fileName });
+        const isJPEG = String(format).toLowerCase() === "jpeg";
+        const blob = isJPEG ? currentPreviewExports?.jpeg : currentPreviewExports?.png;
+        if (!blob) throw new Error("The selected image preview could not be prepared for export.");
+        const mime = isJPEG ? "image/jpeg" : "image/png";
+        const name = safeFileName(fileName || ("rendition." + (isJPEG ? "jpg" : "png")));
+
+        // iOS Safari is more reliable when a file is handed to its native share
+        // sheet. The user can choose Save to Files from that sheet.
+        if (typeof File !== "undefined" && typeof navigator.share === "function") {
+          const file = new File([blob], name, { type: mime });
+          if (typeof navigator.canShare !== "function" || navigator.canShare({ files: [file] })) {
+            const sharing = navigator.share({ files: [file], title: name });
+            sharing.then(
+              () => report(onSuccess, { format: mime, fileName: name, method: "share-sheet" }),
+              (error) => {
+                if (error?.name === "AbortError") return;
+                // A rejected share sheet can fall back to a normal browser download.
+                triggerBlobDownload(blob, name);
+                report(onSuccess, { format: mime, fileName: name, method: "download" });
+              },
+            );
+            return;
+          }
+        }
+
+        triggerBlobDownload(blob, name);
+        report(onSuccess, { format: mime, fileName: name, method: "download" });
       } catch (error) { fail(onError, error); }
     },
 
-    preview(assetId, onSuccess, onError) {
+    async preview(assetId, onSuccess, onError) {
       try {
         if (!archive) throw new Error("Open an asset catalog first.");
         const asset = assetsById.get(assetId);
@@ -241,6 +256,7 @@ export function installSamraBridge(parser) {
 
         if (currentPreviewURL?.startsWith("blob:")) URL.revokeObjectURL(currentPreviewURL);
         currentPreviewURL = null;
+        currentPreviewExports = null;
         const rendition = archive.getRenditionInfo({ assetId });
         let preview = { kind: "none", message: "No preview is available for this rendition." };
 
@@ -273,6 +289,34 @@ export function installSamraBridge(parser) {
             preview = { kind: "color", cssColor: payload.css_color, colorSpace: payload.color_space };
           } else if (payload.preview_strategy === "download-only") {
             preview = { kind: "none", message: "This rendition has data, but no browser preview is available." };
+          }
+        }
+
+        if (preview.kind === "image" && currentPreviewURL) {
+          try {
+            const source = await fetch(currentPreviewURL);
+            if (!source.ok) throw new Error("Preview image could not be read.");
+            const sourceBlob = await source.blob();
+            const image = new Image();
+            const temporaryURL = URL.createObjectURL(sourceBlob);
+            image.src = temporaryURL;
+            try { await image.decode(); } finally { URL.revokeObjectURL(temporaryURL); }
+            const canvas = document.createElement("canvas");
+            canvas.width = image.naturalWidth;
+            canvas.height = image.naturalHeight;
+            const context = canvas.getContext("2d");
+            if (!context) throw new Error("Canvas image export is unavailable.");
+            context.drawImage(image, 0, 0);
+            const encode = (mime, quality) => new Promise((resolve, reject) => {
+              canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error(mime + " encoding failed.")), mime, quality);
+            });
+            const [png, jpeg] = await Promise.all([
+              encode("image/png"),
+              encode("image/jpeg", 0.96),
+            ]);
+            currentPreviewExports = { png, jpeg };
+          } catch (exportError) {
+            console.warn("Samra image export preparation failed:", exportError);
           }
         }
 
