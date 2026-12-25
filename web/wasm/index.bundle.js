@@ -1,4 +1,4 @@
-// web/.build/plugins/PackageToJS/outputs/Package/runtime.js
+// build/swift/.build/plugins/PackageToJS/outputs/Package/runtime.js
 var SwiftClosureDeallocator = class {
   constructor(exports$1) {
     if (typeof FinalizationRegistry === "undefined") {
@@ -888,7 +888,7 @@ var SwiftRuntime = class {
 var UnsafeEventLoopYield = class extends Error {
 };
 
-// web/.build/plugins/PackageToJS/outputs/Package/instantiate.js
+// build/swift/.build/plugins/PackageToJS/outputs/Package/instantiate.js
 var MODULE_PATH = "SamraWeb.wasm";
 async function createInstantiator(options, swift) {
   return {
@@ -1007,7 +1007,7 @@ async function _instantiate(options) {
   };
 }
 
-// web/.build/plugins/PackageToJS/outputs/Package/node_modules/@bjorn3/browser_wasi_shim/dist/wasi_defs.js
+// build/swift/.build/plugins/PackageToJS/outputs/Package/node_modules/@bjorn3/browser_wasi_shim/dist/wasi_defs.js
 var CLOCKID_REALTIME = 0;
 var CLOCKID_MONOTONIC = 1;
 var ERRNO_SUCCESS = 0;
@@ -1191,7 +1191,7 @@ var Prestat = class _Prestat {
   }
 };
 
-// web/.build/plugins/PackageToJS/outputs/Package/node_modules/@bjorn3/browser_wasi_shim/dist/debug.js
+// build/swift/.build/plugins/PackageToJS/outputs/Package/node_modules/@bjorn3/browser_wasi_shim/dist/debug.js
 var Debug = class Debug2 {
   enable(enabled) {
     this.log = createLogger(enabled === void 0 ? true : enabled, this.prefix);
@@ -1216,7 +1216,7 @@ function createLogger(enabled, prefix) {
 }
 var debug = new Debug(false);
 
-// web/.build/plugins/PackageToJS/outputs/Package/node_modules/@bjorn3/browser_wasi_shim/dist/wasi.js
+// build/swift/.build/plugins/PackageToJS/outputs/Package/node_modules/@bjorn3/browser_wasi_shim/dist/wasi.js
 var WASIProcExit = class extends Error {
   constructor(code) {
     super("exit with exit code " + code);
@@ -1745,7 +1745,7 @@ var WASI = class WASI2 {
   }
 };
 
-// web/.build/plugins/PackageToJS/outputs/Package/node_modules/@bjorn3/browser_wasi_shim/dist/fd.js
+// build/swift/.build/plugins/PackageToJS/outputs/Package/node_modules/@bjorn3/browser_wasi_shim/dist/fd.js
 var Fd = class {
   fd_allocate(offset, len) {
     return ERRNO_NOTSUP;
@@ -1835,7 +1835,7 @@ var Fd = class {
 var Inode = class {
 };
 
-// web/.build/plugins/PackageToJS/outputs/Package/node_modules/@bjorn3/browser_wasi_shim/dist/fs_mem.js
+// build/swift/.build/plugins/PackageToJS/outputs/Package/node_modules/@bjorn3/browser_wasi_shim/dist/fs_mem.js
 var OpenFile = class extends Fd {
   fd_allocate(offset, len) {
     if (this.file.size > offset + len) {
@@ -2307,7 +2307,7 @@ var ConsoleStdout = class _ConsoleStdout extends Fd {
   }
 };
 
-// web/.build/plugins/PackageToJS/outputs/Package/platforms/browser.js
+// build/swift/.build/plugins/PackageToJS/outputs/Package/platforms/browser.js
 async function defaultBrowserSetup(options) {
   const args = options.args ?? [];
   const onStdoutLine = options.onStdoutLine ?? ((line) => console.log(line));
@@ -2341,7 +2341,7 @@ async function defaultBrowserSetup(options) {
   };
 }
 
-// web/.build/plugins/PackageToJS/outputs/Package/index.js
+// build/swift/.build/plugins/PackageToJS/outputs/Package/index.js
 async function initBrowser(_options) {
   const options = _options || {};
   let module = options.module;
