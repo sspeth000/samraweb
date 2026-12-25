@@ -300,7 +300,7 @@ func renderArchive(_ json: String) {
     reopen.setAttribute!("type", "button")
     reopen["onclick"] = .object(JSClosure { _ -> JSValue in
         MainActor.assumeIsolated {
-            _ = fileInputBox.value["click"]!()
+            _ = fileInputBox.value.click!()
             return .undefined
         }
     })
@@ -350,17 +350,17 @@ func renderArchive(_ json: String) {
             let json = arguments.first?.string ?? "{}"
             return MainActor.assumeIsolated {
                 showPreview(parseJSON(json), in: previewPaneBox.value)
-                return JSValue.undefined
+                return .undefined
             }
         }
-        let failure = JSClosure { arguments in
+        let failure = JSClosure { arguments -> JSValue in
             let message = arguments.first?.string ?? "Unknown parser error"
             return MainActor.assumeIsolated {
                 statusBox.value["textContent"] = .string("Preview failed: \(message)")
-                return JSValue.undefined
+                return .undefined
             }
         }
-        _ = bridge["preview"]!(assetId, .object(success), .object(failure))
+        _ = bridge.preview!(assetId, .object(success), .object(failure))
     }
 
     func renderRows(_ query: String) {
@@ -390,11 +390,11 @@ func renderArchive(_ json: String) {
             append(makeElement("span", text: dimensions, style: "margin-top:4px;color:#77777b;font-size:10px;"), to: row)
             let assetBox = MainThreadBox(asset)
             let searchInputBox = MainThreadBox(searchInput)
-            row["onclick"] = .object(JSClosure { _ in
+            row["onclick"] = .object(JSClosure { _ -> JSValue in
                 return MainActor.assumeIsolated {
                     selectAsset(assetBox.value)
                     renderRows(searchInputBox.value["value"].string ?? "")
-                    return JSValue.undefined
+                    return .undefined
                 }
             })
             append(row, to: assetList)
@@ -406,10 +406,10 @@ func renderArchive(_ json: String) {
     }
 
     let searchInputBox = MainThreadBox(searchInput)
-    searchInput["oninput"] = .object(JSClosure { _ in
+    searchInput["oninput"] = .object(JSClosure { _ -> JSValue in
         return MainActor.assumeIsolated {
             renderRows(searchInputBox.value["value"].string ?? "")
-            return JSValue.undefined
+            return .undefined
         }
     })
 
@@ -421,38 +421,38 @@ func renderArchive(_ json: String) {
     }
 }
 
-openButton["onclick"] = .object(JSClosure { _ in
+openButton["onclick"] = .object(JSClosure { _ -> JSValue in
     return MainActor.assumeIsolated {
-        _ = fileInputBox.value.click()
-        return JSValue.undefined
+        _ = fileInputBox.value.click!()
+        return .undefined
     }
 })
 
-fileInput["onchange"] = .object(JSClosure { _ in
+fileInput["onchange"] = .object(JSClosure { _ -> JSValue in
     return MainActor.assumeIsolated {
         guard let files = fileInputBox.value["files"].object,
               let selectedFile = files[0].object else {
-            return JSValue.undefined
+            return .undefined
         }
 
         statusBox.value["textContent"] = .string("Reading and parsing \(selectedFile["name"].string ?? "asset catalog")…")
         let bridge = JSObject.global["SamraBrowser"].object!
-        let success = JSClosure { arguments in
+        let success = JSClosure { arguments -> JSValue in
             let json = arguments.first?.string ?? "{}"
             return MainActor.assumeIsolated {
                 renderArchive(json)
-                return JSValue.undefined
+                return .undefined
             }
         }
-        let failure = JSClosure { arguments in
+        let failure = JSClosure { arguments -> JSValue in
             let message = arguments.first?.string ?? "Unknown parser error"
             return MainActor.assumeIsolated {
                 statusBox.value["textContent"] = .string("Could not open catalog: \(message)")
-                return JSValue.undefined
+                return .undefined
             }
         }
-        _ = bridge["openFile"]!(selectedFile, .object(success), .object(failure))
-        return JSValue.undefined
+        _ = bridge.openFile!(selectedFile, .object(success), .object(failure))
+        return .undefined
     }
 })
 
