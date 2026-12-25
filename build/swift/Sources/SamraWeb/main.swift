@@ -246,25 +246,53 @@ func showPreview(_ response: [String: Any], in pane: JSObject) {
     let layout = dictionary(asset["layout"])
     let encoding = dictionary(asset["encoding"])
     let colorModel = dictionary(asset["color_model"])
+    let compression = dictionary(asset["compression"])
     let metadata = dictionary(asset["metadata"])
+    let attributes = dictionary(asset["attributes"])
     let flags = dictionary(asset["flags"])
+    let stable = dictionary(rendition["stable_view"])
+    let resolved = dictionary(rendition["resolved"])
+    let slices = metadata["slices"] as? [Any] ?? []
+    let unknownTLVs = metadata["unknown"] as? [Any] ?? []
+    let reference = dictionary(metadata["reference"])
+    let metrics = dictionary(metadata["metrics"])
     let rows: [(String, String)] = [
         ("Facet", stringValue(asset["facet_name"])),
+        ("Rendition", stringValue(asset["rendition_name"])),
         ("Dimensions", "\(stringValue(asset["width"])) × \(stringValue(asset["height"]))"),
         ("Scale", "\(stringValue(asset["scale"]))×"),
-        ("Kind", stringValue(asset["kind"])),
+        ("Asset kind", stringValue(asset["kind"])),
+        ("Rendition kind", stringValue(asset["rendition_kind"])),
         ("Payload", stringValue(asset["payload_kind"])),
         ("Layout", stringValue(layout["name"])),
         ("Encoding", stringValue(encoding["name"])),
         ("Color model", stringValue(colorModel["name"])),
+        ("Compression", stringValue(compression["name"])),
         ("Variants", stringValue(asset["variant_count"])),
+        ("Display gamut", stringValue(attributes["display_gamut"])),
+        ("Appearance", stringValue(attributes["appearance"])),
+        ("Idiom", stringValue(attributes["idiom"])),
+        ("Localization", stringValue(attributes["localization"])),
+        ("Horizontal size class", stringValue(attributes["horizontal_size_class"])),
+        ("Vertical size class", stringValue(attributes["vertical_size_class"])),
         ("UTI", stringValue(metadata["uti"])),
+        ("Bytes per row", stringValue(metadata["bytes_per_row"])),
+        ("Slice records", String(slices.count)),
+        ("Unknown TLVs", String(unknownTLVs.count)),
+        ("Reference width", stringValue(reference["width"])),
+        ("Reference height", stringValue(reference["height"])),
+        ("Image size", stringValue(metrics["image_size"])),
+        ("Payload bytes", stringValue(logical["payload_byte_len"])),
         ("Vector based", stringValue(flags["is_vector_based"])),
         ("Opaque", stringValue(flags["is_opaque"])),
+        ("Flippable", stringValue(flags["is_flippable"])),
         ("Tintable", stringValue(flags["is_tintable"])),
+        ("Preserved vector", stringValue(flags["preserved_vector_representation"])),
+        ("Stable asset type", stringValue(stable["AssetType"])),
         ("Key values", stringValue(asset["key_values"] ?? logical["key_values"])),
+        ("Resolved layout", stringValue(resolved["effective_layout"])),
     ]
-    let details = makeElement("div", style: "display:grid;grid-template-columns:112px minmax(0,1fr);gap:7px 10px;padding-bottom:14px;")
+    let details = makeElement("div", style: "display:grid;grid-template-columns:132px minmax(0,1fr);gap:7px 10px;padding-bottom:14px;")
     for (label, value) in rows where value != "—" {
         append(makeElement("span", text: label, style: "color:#77777b;font-size:12px;"), to: details)
         append(makeElement("span", text: value, style: "font-size:12px;overflow-wrap:anywhere;"), to: details)
