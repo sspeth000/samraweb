@@ -162,7 +162,7 @@ jobs:
 
           mkdir -p _site/web/assets
           cp index.html _site/index.html
-          cp samra.webmanifest _site/samra.webmanifest
+          cp site.webmanifest _site/site.webmanifest
           cp web/assets/application-general.png _site/web/assets/application-general.png
           cp web/assets/samra-app-icon.png _site/web/assets/samra-app-icon.png
           cp web/samra-bridge.js _site/web/samra-bridge.js
