@@ -1,0 +1,20 @@
+{
+  "id": "/samraweb/",
+  "name": "Samra",
+  "short_name": "Samra",
+  "description": "Samra, a macOS-inspired asset catalog application powered by Swift and Rust WebAssembly.",
+  "start_url": "/samraweb/",
+  "scope": "/samraweb/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ededed",
+  "theme_color": "#ededed",
+  "icons": [
+    {
+      "src": "/samraweb/web/assets/application-general.png?v=2",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
